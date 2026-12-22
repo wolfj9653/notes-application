@@ -1,0 +1,70 @@
+@AGENTS.md
+
+# notes-application
+
+A single-page note-taking app built with Next.js (App Router) and Supabase. Email/password auth (login, sign-up, email-confirmation callback, forgot/reset password), and a protected `/notes` page with a rich-text editor, autosave, search, pinning, tags, trash with restore, image uploads, Markdown/print export, theme toggle and keyboard shortcuts (Alt+N new note, Ctrl/Cmd+K search). `/` redirects to `/notes` (config redirect in `next.config.ts`).
+
+## Stack
+
+- Next.js 16.5.3 (Turbopack), React 19, TypeScript (strict), Tailwind CSS 4 (loaded via `@tailwindcss/turbopack`, see `next.config.ts`)
+- Supabase (Postgres + Auth + Row Level Security) via `@supabase/supabase-js` and `@supabase/ssr`
+- Rich text: Tiptap 3 (`@tiptap/react`, `@tiptap/starter-kit`). Notes are stored as HTML in `notes.body`; `app/notes/rich-text-editor.tsx` is the editor + toolbar, styled by `.tiptap-content` in `app/globals.css`. List previews strip tags (`htmlToText` in `notes-app.tsx`). Render stored HTML only through Tiptap, never with `dangerouslySetInnerHTML`.
+- Images: Tiptap Image extension, uploaded to the public Supabase Storage bucket `note-images` under `<user id>/` (see migration `20261222000100_...`). Markdown export uses `turndown` (loaded on demand).
+- Theme: `.dark` class on `<html>`, set by an inline script in `app/layout.tsx` and `app/theme-toggle.tsx`.
+- ESLint 10 with `eslint-config-next`
+- Path alias: `@/*` maps to the project root (e.g. `@/lib/supabase/server`)
+
+## Commands
+
+Run from this folder (`notes-application/`):
+
+```powershell
+npm run dev     # dev server, http://localhost:3000 by default
+npm run build   # production build
+npm run lint    # eslint
+```
+
+The Claude preview config lives in the parent folder's `.claude/launch.json` (entry `notes-application`, port 3001, because the sibling app in the parent folder uses 3000).
+
+## Next.js rules — read before coding
+
+This Next.js version differs from older releases. Before writing code, read the matching guide in `node_modules/next/dist/docs/` (start at `app/index.md`; also see `AGENTS.md`). Things already confirmed here:
+
+- **Cache Components is on** (`cacheComponents: true`, `partialPrefetching: true` in `next.config.ts`). Data fetching is dynamic by default; opt into caching with the `use cache` directive, `cacheLife`, `cacheTag`. Anything that reads cookies/headers/session (including Supabase auth) is a request-time read and must sit behind a `<Suspense>` boundary. Guides: `app/api-reference/config/next-config-js/cacheComponents.md`, `app/guides/authentication-with-cache-components.md`.
+- Don't use the `runtime` route segment config (unsupported with Cache Components).
+- **Middleware is now called Proxy**: the file is `proxy.ts` (not `middleware.ts`). Guide: `app/getting-started/proxy.md`.
+- Page/layout props use the generated global helper types (e.g. `LayoutProps<"/">` in `app/layout.tsx`); run `next typegen` / `next dev` to regenerate.
+- Prefer Server Components; add `"use client"` only where interactivity requires it. Mutations go through Server Actions (`app/getting-started/mutating-data.md`).
+
+## Supabase conventions
+
+These follow the sibling project in the parent folder, which already uses Supabase:
+
+- Env vars in `.env.local` (gitignored); commit a `.env.example` with placeholders:
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (new-style `sb_publishable_...` key)
+- Never put the secret / `service_role` key in client code or any `NEXT_PUBLIC_` variable.
+- Schema changes are SQL migrations in `supabase/migrations/`, named `<timestamp>_<description>.sql`. Never edit an applied migration; add a new one.
+- Every table gets Row Level Security enabled with explicit policies; access control lives in the database, not in app code. Tables reference `auth.users` via a `profiles`-style table with `on delete cascade`.
+- Clients live in `lib/supabase/`: `client.ts` (browser), `server.ts` (Server Components/Actions, async), `proxy.ts` (session refresh used by root `proxy.ts`). Env vars are validated in `env.ts`. Check the current Supabase docs for changes rather than relying on memory.
+- Authorize on the server with `supabase.auth.getUser()`, not by trusting client-supplied user ids.
+
+## Code style
+
+- TypeScript strict; no `any` — generate DB types from the Supabase schema once it exists.
+- Keep data access in one place (e.g. `lib/` functions or a data-access layer), not scattered across components.
+- Tailwind utility classes for styling; global CSS only in `app/globals.css`.
+
+## Git
+
+- This folder is its own git repo (initialised by `create-next-app`); nothing is committed yet.
+- Remotes use SSH (`git@github.com:...`), not HTTPS.
+- `.env*` files (except `.env.example`) are gitignored — never commit secrets.
+
+## Open decisions (update this file as they're settled)
+
+- Supabase project URL/keys and whether to use a local Supabase (CLI) or hosted project
+- Migrations to apply in the Supabase SQL Editor (in order): `20261222000000_create_notes.sql`, `20261222000100_notes_tags_trash_images.sql`. Both are safe to re-run. New tables also need an explicit `grant ... to authenticated` (this project does not auto-expose tables to the API).
+- Supabase dashboard settings the app relies on: Authentication → URL Configuration must list `http://localhost:3001/auth/callback` (and the production URL later) as a redirect URL, so confirmation and reset-password emails can sign users in.
+- Not built yet: folders, sharing, realtime sync, AI features, deployment.
+- Whether notes need search, tags/folders, or sharing
