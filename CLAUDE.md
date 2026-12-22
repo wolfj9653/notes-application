@@ -43,7 +43,7 @@ These follow the sibling project in the parent folder, which already uses Supaba
 - Env vars in `.env.local` (gitignored); commit a `.env.example` with placeholders:
   - `NEXT_PUBLIC_SUPABASE_URL`
   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (new-style `sb_publishable_...` key)
-- Never put the secret / `service_role` key in client code or any `NEXT_PUBLIC_` variable.
+- The secret / `service_role` key (`SUPABASE_SECRET_KEY`) bypasses Row Level Security. It may only be used in `lib/supabase/admin.ts` (server-only), for server-owned data like the weather cache. Never put it in client code, in a `NEXT_PUBLIC_` variable, in chat, or in git, and never use the admin client to act on behalf of a user.
 - Schema changes are SQL migrations in `supabase/migrations/`, named `<timestamp>_<description>.sql`. Never edit an applied migration; add a new one.
 - Every table gets Row Level Security enabled with explicit policies; access control lives in the database, not in app code. Tables reference `auth.users` via a `profiles`-style table with `on delete cascade`.
 - Clients live in `lib/supabase/`: `client.ts` (browser), `server.ts` (Server Components/Actions, async), `proxy.ts` (session refresh used by root `proxy.ts`). Env vars are validated in `env.ts`. Check the current Supabase docs for changes rather than relying on memory.
@@ -66,6 +66,7 @@ These follow the sibling project in the parent folder, which already uses Supaba
 - Supabase project URL/keys and whether to use a local Supabase (CLI) or hosted project
 - Migrations to apply in the Supabase SQL Editor (in order): `20261222000000_create_notes.sql`, `20261222000100_notes_tags_trash_images.sql`. Both are safe to re-run. New tables also need an explicit `grant ... to authenticated` (this project does not auto-expose tables to the API).
 - Weather: `lib/weather.ts` (server-only, `import "server-only"`) calls WeatherAPI.com using `WEATHER_API_KEY` from `.env.local`; `app/notes/weather-widget.tsx` renders it in the notes header inside `<Suspense>`. Location comes from the visitor IP (`x-forwarded-for`), falling back to `auto:ip` on localhost. The key must never get a `NEXT_PUBLIC_` prefix. The free plan requires the visible "WeatherAPI.com" link.
+- Weather cache: `lib/weather.ts` caches in two locked-down tables (`weather_cache`: one row per city, `weather_ip_cache`: HMAC-hashed visitor IP -> city, never raw IPs), both with a 1-hour TTL (`WEATHER_CACHE_TTL_SECONDS` overrides, for testing). Hit = no API call; expired = one API call; API down = serves the stale row. Without `SUPABASE_SECRET_KEY` it falls back to uncached API calls. Migration: `20261222000200_weather_cache.sql`.
 - GitHub OAuth: `signInWithGitHub` in `app/login/actions.ts` + `app/login/github-button.tsx`; returns through `/auth/callback`. The GitHub provider (client ID/secret) is configured only in the Supabase dashboard, never in this repo.
 - Supabase dashboard settings the app relies on: Authentication → URL Configuration must list `http://localhost:3001/auth/callback` (and the production URL later) as a redirect URL, so confirmation and reset-password emails can sign users in.
 - Not built yet: folders, sharing, realtime sync, AI features, deployment.

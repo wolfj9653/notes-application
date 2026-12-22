@@ -10,7 +10,7 @@ A simple, single-page note-taking app. Sign up, write rich-text notes, and find 
 - **Organize:** pin notes to the top, add tags and filter by tag, and search by title, text or tag.
 - **Trash:** deleted notes go to a Trash tab where they can be restored or deleted forever.
 - **Export:** download a note as Markdown, or print it / save it as a PDF.
-- **Weather:** current conditions for your area shown in the top-right of the header (WeatherAPI.com).
+- **Weather:** current conditions for your area shown in the top-right of the header (WeatherAPI.com), cached in Supabase for one hour with one row per city.
 - **Extras:** word count, last-edited time, light / dark / system theme, and keyboard shortcuts (`Alt+N` new note, `Ctrl/Cmd+K` search).
 
 ## Tech stack
@@ -52,7 +52,9 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
 
 The weather widget is optional. To enable it, get a free key at [weatherapi.com](https://www.weatherapi.com/) and add it as `WEATHER_API_KEY=your-key` (no `NEXT_PUBLIC_` prefix, so it stays on the server). Without it the header shows "Weather unavailable".
 
-Use the **publishable** key only. Never put the secret / `service_role` key in this app. `.env.local` is gitignored.
+To cache the weather, also add your Supabase **secret key** (Project Settings → API Keys) as `SUPABASE_SECRET_KEY=your-key`. This one is powerful: it bypasses Row Level Security, so keep it server-side only. It is read only by `lib/supabase/admin.ts`, never prefix it with `NEXT_PUBLIC_`, and never commit it. Without it the weather still works, just uncached.
+
+Use the **publishable** key for everything the browser touches. `.env.local` is gitignored.
 
 ### 3. Set up the database
 
@@ -61,7 +63,9 @@ In the Supabase dashboard, open the **SQL Editor** and run these files from `sup
 1. `20261222000000_create_notes.sql` creates the `notes` table, its Row Level Security policies and its access grants.
 2. `20261222000100_notes_tags_trash_images.sql` adds tags, trash, and the `note-images` storage bucket.
 
-Both are safe to run again.
+3. `20261222000200_weather_cache.sql` (optional) creates the two weather cache tables. They are locked down: browsers and signed-in users cannot read or write them.
+
+All are safe to run again.
 
 ### 4. Configure sign-in emails
 
@@ -118,7 +122,8 @@ app/
     note-utils.ts                                   Types and helpers
   theme-toggle.tsx                                  Light / dark / system switch
 lib/supabase/                                       Browser, server and proxy clients
-lib/weather.ts                                      Server-side WeatherAPI.com call
+lib/weather.ts                                      WeatherAPI.com call + Supabase cache (1 hour)
+lib/supabase/admin.ts                               Server-only client using the secret key
 proxy.ts                                            Refreshes the session, protects /notes
 supabase/migrations/                                Database setup SQL
 ```

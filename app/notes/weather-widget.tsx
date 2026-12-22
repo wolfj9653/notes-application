@@ -26,11 +26,11 @@ function isPublicIp(ip: string) {
   return false;
 }
 
-// Locate the visitor by IP. On localhost there is no public IP in the request,
-// so fall back to "auto:ip", which uses the server's own public address.
-async function weatherQuery() {
+// The visitor's public IP, or null on localhost / private networks, where the
+// weather lookup falls back to the server's own public address.
+async function visitorIp() {
   const forwarded = (await headers()).get("x-forwarded-for")?.split(",")[0].trim();
-  return forwarded && isPublicIp(forwarded) ? forwarded : "auto:ip";
+  return forwarded && isPublicIp(forwarded) ? forwarded : null;
 }
 
 export function WeatherSkeleton() {
@@ -45,7 +45,7 @@ export function WeatherSkeleton() {
 // Fetches current weather on every page load. Reads request headers, so render it
 // inside <Suspense>.
 export async function WeatherWidget() {
-  const weather = await getCurrentWeather(await weatherQuery());
+  const weather = await getCurrentWeather(await visitorIp());
 
   if (!weather) {
     return <span className="text-xs text-zinc-500">Weather unavailable</span>;

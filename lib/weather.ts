@@ -1,4 +1,6 @@
 import "server-only";
+import { createHmac } from "node:crypto";
+import { createAdminClient } from "./supabase/admin";
 
 export type Weather = {
   city: string;
@@ -9,10 +11,53 @@ export type Weather = {
   iconUrl: string;
 };
 
-// Current conditions from WeatherAPI.com. Runs on the server only, so the API key
-// (WEATHER_API_KEY, no NEXT_PUBLIC_ prefix) is never sent to the browser.
-// `query` can be a city, "lat,lon", an IP address, or "auto:ip".
-export async function getCurrentWeather(query: string): Promise<Weather | null> {
+// How long a cached row counts as fresh. Defaults to one hour;
+// WEATHER_CACHE_TTL_SECONDS can shorten it for testing.
+const TTL_MS = (Number(process.env.WEATHER_CACHE_TTL_SECONDS) || 3600) * 1000;
+// Visitor-location rows older than this are deleted.
+const IP_ROW_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
+
+// What one WeatherAPI call gives us: the weather plus where it is.
+type ApiResult = { weather: Weather; cityKey: string; lat: number; lon: number };
+
+type WeatherRow = {
+  city_key: string;
+  city: string;
+  region: string;
+  temp_f: number;
+  temp_c: number;
+  condition: string;
+  condition_icon: string;
+  fetched_at: string;
+};
+
+type IpRow = { city_key: string; lat: number; lon: number; resolved_at: string };
+
+const log = (message: string) => {
+  if (process.env.NODE_ENV !== "production") console.info(`Weather: ${message}`);
+};
+
+const isFresh = (timestamp: string) =>
+  Date.now() - new Date(timestamp).getTime() < TTL_MS;
+
+const toIconUrl = (icon: string) => `https:${icon}`;
+
+function rowToWeather(row: WeatherRow): Weather {
+  return {
+    city: row.city,
+    region: row.region,
+    tempF: Number(row.temp_f),
+    tempC: Number(row.temp_c),
+    condition: row.condition,
+    iconUrl: toIconUrl(row.condition_icon),
+  };
+}
+
+// One WeatherAPI.com call. `query` can be a city, "lat,lon", an IP, or "auto:ip".
+// The key (WEATHER_API_KEY, no NEXT_PUBLIC_ prefix) never reaches the browser.
+async function fetchFromApi(query: string): Promise<ApiResult | null> {
   const key = process.env.WEATHER_API_KEY;
   if (!key) {
     console.error("Weather: WEATHER_API_KEY is not set.");
@@ -35,17 +80,132 @@ export async function getCurrentWeather(query: string): Promise<Weather | null> 
       return null;
     }
     const data = await res.json();
+    const { name, region, country, lat, lon } = data.location;
     return {
-      city: data.location.name,
-      region: data.location.region,
-      tempF: data.current.temp_f,
-      tempC: data.current.temp_c,
-      condition: data.current.condition.text,
-      // The API returns a protocol-relative URL ("//cdn.weatherapi.com/...").
-      iconUrl: `https:${data.current.condition.icon}`,
+      cityKey: [name, region, country]
+        .map((part: string) => part.trim().toLowerCase())
+        .join("|"),
+      lat,
+      lon,
+      weather: {
+        city: name,
+        region,
+        tempF: data.current.temp_f,
+        tempC: data.current.temp_c,
+        condition: data.current.condition.text,
+        iconUrl: toIconUrl(data.current.condition.icon),
+      },
     };
   } catch (error) {
     console.error("Weather: request failed.", error instanceof Error ? error.name : error);
     return null;
+  }
+}
+
+// Keyed hash of the visitor's address, so raw IPs are never stored.
+function hashSubject(subject: string) {
+  return createHmac("sha256", process.env.SUPABASE_SECRET_KEY ?? "").update(subject).digest("hex");
+}
+
+async function saveWeather(admin: AdminClient, result: ApiResult) {
+  const { weather, cityKey } = result;
+  const { error } = await admin.from("weather_cache").upsert({
+    city_key: cityKey,
+    city: weather.city,
+    region: weather.region,
+    // The country is already part of city_key; keep the columns simple.
+    country: cityKey.split("|")[2] ?? "",
+    temp_f: weather.tempF,
+    temp_c: weather.tempC,
+    condition: weather.condition,
+    condition_icon: weather.iconUrl.replace(/^https:/, ""),
+    fetched_at: new Date().toISOString(),
+  });
+  if (error) console.error(`Weather: couldn't save to cache: ${error.message}`);
+}
+
+async function saveLocation(admin: AdminClient, ipHash: string, result: ApiResult) {
+  const { error } = await admin.from("weather_ip_cache").upsert({
+    ip_hash: ipHash,
+    city_key: result.cityKey,
+    lat: result.lat,
+    lon: result.lon,
+    resolved_at: new Date().toISOString(),
+  });
+  if (error) console.error(`Weather: couldn't save location: ${error.message}`);
+
+  // Housekeeping: drop visitor rows nobody has used for a day.
+  const cutoff = new Date(Date.now() - IP_ROW_MAX_AGE_MS).toISOString();
+  await admin.from("weather_ip_cache").delete().lt("resolved_at", cutoff);
+}
+
+async function saveBoth(admin: AdminClient, ipHash: string, result: ApiResult) {
+  await Promise.all([saveWeather(admin, result), saveLocation(admin, ipHash, result)]);
+}
+
+// Current weather for a visitor, served from the Supabase cache when possible.
+//   1. Known visitor + fresh city row  -> cache hit, no API call.
+//   2. Known visitor + stale city row  -> one API call, city row refreshed.
+//   3. Unknown visitor                 -> one API call that finds the city AND the weather.
+// If the API is down, an out-of-date cached row is better than nothing.
+// `visitorIp` is null on localhost, where "auto:ip" lets WeatherAPI use the server's own address.
+export async function getCurrentWeather(visitorIp: string | null): Promise<Weather | null> {
+  const subject = visitorIp ?? "auto:ip";
+  const admin = createAdminClient();
+
+  if (!admin) {
+    log("no SUPABASE_SECRET_KEY, fetching without a cache");
+    return (await fetchFromApi(subject))?.weather ?? null;
+  }
+
+  try {
+    const ipHash = hashSubject(subject);
+
+    const { data: ipRow } = await admin
+      .from("weather_ip_cache")
+      .select("city_key, lat, lon, resolved_at")
+      .eq("ip_hash", ipHash)
+      .maybeSingle<IpRow>();
+
+    if (ipRow && isFresh(ipRow.resolved_at)) {
+      const { data: row } = await admin
+        .from("weather_cache")
+        .select("*")
+        .eq("city_key", ipRow.city_key)
+        .maybeSingle<WeatherRow>();
+
+      if (row && isFresh(row.fetched_at)) {
+        log(`cache hit for ${row.city}`);
+        return rowToWeather(row);
+      }
+
+      log("cached weather expired, refreshing");
+      const result = await fetchFromApi(`${ipRow.lat},${ipRow.lon}`);
+      if (result) {
+        await saveBoth(admin, ipHash, result);
+        return result.weather;
+      }
+      return row ? rowToWeather(row) : null; // API down: serve the stale row
+    }
+
+    log("new or expired visitor location, calling the API");
+    const result = await fetchFromApi(subject);
+    if (result) {
+      await saveBoth(admin, ipHash, result);
+      return result.weather;
+    }
+
+    if (ipRow) {
+      const { data: stale } = await admin
+        .from("weather_cache")
+        .select("*")
+        .eq("city_key", ipRow.city_key)
+        .maybeSingle<WeatherRow>();
+      if (stale) return rowToWeather(stale);
+    }
+    return null;
+  } catch (error) {
+    console.error("Weather: cache error, fetching without it.", error instanceof Error ? error.message : error);
+    return (await fetchFromApi(subject))?.weather ?? null;
   }
 }
