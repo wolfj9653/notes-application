@@ -10,6 +10,7 @@ A simple, single-page note-taking app. Sign up, write rich-text notes, and find 
 - **Organize:** pin notes to the top, add tags and filter by tag, and search by title, text or tag.
 - **Trash:** deleted notes go to a Trash tab where they can be restored or deleted forever.
 - **Export:** download a note as Markdown, or print it / save it as a PDF.
+- **Weather:** current conditions for your area shown in the top-right of the header (WeatherAPI.com).
 - **Extras:** word count, last-edited time, light / dark / system theme, and keyboard shortcuts (`Alt+N` new note, `Ctrl/Cmd+K` search).
 
 ## Tech stack
@@ -18,6 +19,7 @@ A simple, single-page note-taking app. Sign up, write rich-text notes, and find 
 - [Tailwind CSS](https://tailwindcss.com) 4
 - [Supabase](https://supabase.com): Postgres, Auth, Row Level Security and Storage (via `@supabase/supabase-js` and `@supabase/ssr`)
 - [Tiptap](https://tiptap.dev) 3 for the rich-text editor
+- [WeatherAPI.com](https://www.weatherapi.com/) for current weather
 - [Turndown](https://github.com/mixmark-io/turndown) for Markdown export
 
 ## Getting started
@@ -47,6 +49,8 @@ cp .env.example .env.local
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
 ```
+
+The weather widget is optional. To enable it, get a free key at [weatherapi.com](https://www.weatherapi.com/) and add it as `WEATHER_API_KEY=your-key` (no `NEXT_PUBLIC_` prefix, so it stays on the server). Without it the header shows "Weather unavailable".
 
 Use the **publishable** key only. Never put the secret / `service_role` key in this app. `.env.local` is gitignored.
 
@@ -114,6 +118,7 @@ app/
     note-utils.ts                                   Types and helpers
   theme-toggle.tsx                                  Light / dark / system switch
 lib/supabase/                                       Browser, server and proxy clients
+lib/weather.ts                                      Server-side WeatherAPI.com call
 proxy.ts                                            Refreshes the session, protects /notes
 supabase/migrations/                                Database setup SQL
 ```
