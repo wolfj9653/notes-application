@@ -1,36 +1,117 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Notes
 
-## Getting Started
+A simple, single-page note-taking app. Sign up, write rich-text notes, and find them again with search, tags and pinning. Built with [Next.js](https://nextjs.org) and [Supabase](https://supabase.com).
 
-First, run the development server:
+## Features
+
+- **Accounts:** email and password sign-up and login, email confirmation, and password reset. Each person only sees their own notes.
+- **Rich text editor:** bold, italic, underline, strikethrough, headings, bulleted and numbered lists, quotes, code blocks, links and images.
+- **Autosave:** notes save as you type, and pending edits are saved when you switch tabs or close the page.
+- **Organize:** pin notes to the top, add tags and filter by tag, and search by title, text or tag.
+- **Trash:** deleted notes go to a Trash tab where they can be restored or deleted forever.
+- **Export:** download a note as Markdown, or print it / save it as a PDF.
+- **Extras:** word count, last-edited time, light / dark / system theme, and keyboard shortcuts (`Alt+N` new note, `Ctrl/Cmd+K` search).
+
+## Tech stack
+
+- [Next.js](https://nextjs.org) 16 (App Router, Cache Components) with React 19 and TypeScript
+- [Tailwind CSS](https://tailwindcss.com) 4
+- [Supabase](https://supabase.com): Postgres, Auth, Row Level Security and Storage (via `@supabase/supabase-js` and `@supabase/ssr`)
+- [Tiptap](https://tiptap.dev) 3 for the rich-text editor
+- [Turndown](https://github.com/mixmark-io/turndown) for Markdown export
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 20 or newer
+- A free [Supabase](https://supabase.com) project
+
+### 1. Install
+
+```bash
+git clone git@github.com:wolfj9653/notes-application.git
+cd notes-application
+npm install
+```
+
+### 2. Add your Supabase keys
+
+Copy the example file and fill in your project's values (Supabase dashboard → Project Settings → API):
+
+```bash
+cp .env.example .env.local
+```
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
+```
+
+Use the **publishable** key only. Never put the secret / `service_role` key in this app. `.env.local` is gitignored.
+
+### 3. Set up the database
+
+In the Supabase dashboard, open the **SQL Editor** and run these files from `supabase/migrations/`, in order:
+
+1. `20261222000000_create_notes.sql` creates the `notes` table, its Row Level Security policies and its access grants.
+2. `20261222000100_notes_tags_trash_images.sql` adds tags, trash, and the `note-images` storage bucket.
+
+Both are safe to run again.
+
+### 4. Configure sign-in emails
+
+In the Supabase dashboard, go to **Authentication → URL Configuration → Redirect URLs** and add:
+
+```
+http://localhost:3000/auth/callback
+```
+
+Add your live site's `/auth/callback` address here too once you deploy. This lets the confirmation and password-reset emails sign people in.
+
+For quick local testing you can also turn off **Confirm email** under Authentication → Providers → Email.
+
+### 5. Run it
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). If that port is taken, Next.js picks another one and prints it. Use that port in the redirect URL above.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command         | What it does                      |
+| --------------- | --------------------------------- |
+| `npm run dev`   | Start the development server      |
+| `npm run build` | Create a production build         |
+| `npm start`     | Run the production build          |
+| `npm run lint`  | Check the code with ESLint        |
 
-## Learn More
+## Project structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+app/
+  login/ signup/ forgot-password/ reset-password/   Auth pages and server actions
+  auth/callback/                                    Email-link landing route
+  notes/                                            The notes screen
+    notes-app.tsx                                   List, search, tags, trash, autosave
+    rich-text-editor.tsx                            Tiptap editor and toolbar
+    note-utils.ts                                   Types and helpers
+  theme-toggle.tsx                                  Light / dark / system switch
+lib/supabase/                                       Browser, server and proxy clients
+proxy.ts                                            Refreshes the session, protects /notes
+supabase/migrations/                                Database setup SQL
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How notes are stored
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Each note is one row in the `notes` table: title, rich-text body (saved as HTML), pinned flag, tags, a `deleted_at` time for trash, and timestamps. Row Level Security means a signed-in user can only read and change their own rows. Images are uploaded to a public Supabase Storage bucket, each under a folder named after the user, with random file names.
 
-## Deploy on Vercel
+## Notes for contributors
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This project uses a recent Next.js with changes from older versions (for example, middleware is now called Proxy). Read the matching guide in `node_modules/next/dist/docs/` before changing framework-level code. `CLAUDE.md` and `AGENTS.md` describe the conventions used here.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Not built yet
+
+Folders, sharing notes by link, realtime sync across devices, and AI features.
