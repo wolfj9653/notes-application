@@ -55,6 +55,27 @@ function rowToWeather(row: WeatherRow): Weather {
   };
 }
 
+// On localhost there is no visitor IP in the request headers, and WeatherAPI's own
+// "auto:ip" guess can be wrong (it placed a Tennessee connection in New York). So look
+// up this machine's public IP explicitly and remember it for ten minutes.
+let serverIpCache: { ip: string; at: number } | null = null;
+
+async function serverPublicIp(): Promise<string | null> {
+  if (serverIpCache && Date.now() - serverIpCache.at < 10 * 60 * 1000) return serverIpCache.ip;
+  try {
+    const res = await fetch("https://api.ipify.org", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2000),
+    });
+    const ip = (await res.text()).trim();
+    if (!res.ok || !/^[0-9a-f.:]{3,45}$/i.test(ip)) return null;
+    serverIpCache = { ip, at: Date.now() };
+    return ip;
+  } catch {
+    return null;
+  }
+}
+
 // One WeatherAPI.com call. `query` can be a city, "lat,lon", an IP, or "auto:ip".
 // The key (WEATHER_API_KEY, no NEXT_PUBLIC_ prefix) never reaches the browser.
 async function fetchFromApi(query: string): Promise<ApiResult | null> {
@@ -148,9 +169,9 @@ async function saveBoth(admin: AdminClient, ipHash: string, result: ApiResult) {
 //   2. Known visitor + stale city row  -> one API call, city row refreshed.
 //   3. Unknown visitor                 -> one API call that finds the city AND the weather.
 // If the API is down, an out-of-date cached row is better than nothing.
-// `visitorIp` is null on localhost, where "auto:ip" lets WeatherAPI use the server's own address.
+// `visitorIp` is null on localhost, where this machine's own public IP is used instead.
 export async function getCurrentWeather(visitorIp: string | null): Promise<Weather | null> {
-  const subject = visitorIp ?? "auto:ip";
+  const subject = visitorIp ?? (await serverPublicIp()) ?? "auto:ip";
   const admin = createAdminClient();
 
   if (!admin) {
