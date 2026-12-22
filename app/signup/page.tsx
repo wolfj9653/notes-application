@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GitHubButton, OrDivider } from "../login/github-button";
 import { SignupForm } from "./signup-form";
 
 export default function SignupPage() {
@@ -10,6 +11,8 @@ export default function SignupPage() {
           Sign up with your email to start taking notes.
         </p>
       </div>
+      <GitHubButton />
+      <OrDivider />
       <SignupForm />
       <p className="text-sm text-zinc-500">
         Already have an account?{" "}

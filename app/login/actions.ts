@@ -97,6 +97,18 @@ export async function updatePassword(
   redirect("/notes");
 }
 
+// Starts GitHub OAuth: Supabase returns GitHub's authorize URL, we send the browser there.
+// GitHub then returns to Supabase, which returns to /auth/callback with a code.
+export async function signInWithGitHub() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "github",
+    options: { redirectTo: `${await siteOrigin()}/auth/callback` },
+  });
+  if (error || !data.url) redirect("/login?error=oauth");
+  redirect(data.url);
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

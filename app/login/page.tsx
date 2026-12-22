@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { AuthNotice } from "./auth-notice";
+import { GitHubButton, OrDivider } from "./github-button";
 import { LoginForm } from "./login-form";
 
 export default function LoginPage() {
@@ -15,6 +16,8 @@ export default function LoginPage() {
       <Suspense>
         <AuthNotice />
       </Suspense>
+      <GitHubButton />
+      <OrDivider />
       <LoginForm />
       <div className="flex flex-col gap-2 text-sm text-zinc-500">
         <Link href="/forgot-password" className="underline">

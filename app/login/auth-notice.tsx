@@ -8,7 +8,9 @@ export function AuthNotice() {
   if (!error) return null;
   return (
     <p role="alert" className="text-sm text-red-600">
-      That link is invalid or has expired. Log in, or request a new one.
+      {error === "oauth"
+        ? "Couldn't sign in with GitHub. Please try again."
+        : "That link is invalid or has expired. Log in, or request a new one."}
     </p>
   );
 }

@@ -4,7 +4,7 @@ A simple, single-page note-taking app. Sign up, write rich-text notes, and find 
 
 ## Features
 
-- **Accounts:** email and password sign-up and login, email confirmation, and password reset. Each person only sees their own notes.
+- **Accounts:** email and password sign-up and login, email confirmation, password reset, and "Continue with GitHub" sign-in. Each person only sees their own notes.
 - **Rich text editor:** bold, italic, underline, strikethrough, headings, bulleted and numbered lists, quotes, code blocks, links and images.
 - **Autosave:** notes save as you type, and pending edits are saved when you switch tabs or close the page.
 - **Organize:** pin notes to the top, add tags and filter by tag, and search by title, text or tag.
@@ -71,7 +71,20 @@ Add your live site's `/auth/callback` address here too once you deploy. This let
 
 For quick local testing you can also turn off **Confirm email** under Authentication → Providers → Email.
 
-### 5. Run it
+### 5. Optional: turn on GitHub sign-in
+
+The "Continue with GitHub" button needs the GitHub provider enabled in Supabase:
+
+1. On GitHub, go to **Settings → Developer settings → OAuth Apps → New OAuth App**. Set the **Authorization callback URL** to your Supabase project's callback address, shown on the GitHub provider page in Supabase (it looks like `https://your-project-ref.supabase.co/auth/v1/callback`).
+2. Copy the app's **Client ID** and a new **Client Secret**.
+3. In Supabase, go to **Authentication → Providers → GitHub**, switch it on and paste in the Client ID and Client Secret.
+4. Make sure your app's `/auth/callback` address is in Supabase's Redirect URLs (step 4 above).
+
+The client secret lives only in Supabase and GitHub. It never goes in this app's code or `.env.local`.
+
+If you skip this step, the GitHub button will show an error and email sign-in still works.
+
+### 6. Run it
 
 ```bash
 npm run dev
@@ -93,6 +106,7 @@ Open [http://localhost:3000](http://localhost:3000). If that port is taken, Next
 ```
 app/
   login/ signup/ forgot-password/ reset-password/   Auth pages and server actions
+  login/github-button.tsx                           "Continue with GitHub" button
   auth/callback/                                    Email-link landing route
   notes/                                            The notes screen
     notes-app.tsx                                   List, search, tags, trash, autosave
