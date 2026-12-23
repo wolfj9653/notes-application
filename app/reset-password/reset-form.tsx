@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { updatePassword, type AuthState } from "../login/actions";
 
 const initialState: AuthState = {};
@@ -31,6 +32,7 @@ export function ResetForm() {
         </p>
       )}
       <Button type="submit" size="lg" disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Saving…" : "Save new password"}
       </Button>
     </form>

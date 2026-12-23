@@ -3,6 +3,7 @@
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { signInWithGitHub } from "./actions";
 
 function GitHubIcon() {
@@ -17,7 +18,7 @@ function SubmitButton() {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="outline" size="lg" className="w-full" disabled={pending}>
-      <GitHubIcon />
+      {pending ? <Spinner /> : <GitHubIcon />}
       {pending ? "Redirecting to GitHub…" : "Continue with GitHub"}
     </Button>
   );

@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
 import { RichTextEditor } from "./rich-text-editor";
 import {
@@ -118,6 +119,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Note | null>(null);
+  const [creating, setCreating] = useState(false);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -248,12 +250,15 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
   }
 
   async function createNote() {
+    if (creating) return;
     setError(null);
+    setCreating(true);
     const { data, error } = await supabase
       .from("notes")
       .insert({})
       .select(NOTE_COLUMNS)
       .single();
+    setCreating(false);
     if (error) {
       setError(`Couldn't create the note: ${error.message}`);
       return;
@@ -381,7 +386,9 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
               title="New note (Alt+N)"
               size="lg"
               className="w-full"
+              disabled={creating}
             >
+              {creating && <Spinner />}
               New note
             </Button>
             <Input

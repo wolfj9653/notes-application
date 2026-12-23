@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentWeather } from "@/lib/weather";
 
 // True for public IPv4 / IPv6 addresses; false for localhost and private ranges.
@@ -35,10 +36,13 @@ async function visitorIp() {
 
 export function WeatherSkeleton() {
   return (
-    <div
-      className="h-9 w-24 animate-pulse rounded-md bg-muted"
-      aria-label="Loading weather"
-    />
+    <div className="flex items-center gap-2" role="status" aria-label="Loading weather">
+      <Skeleton className="size-8 rounded-full" />
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="hidden h-3 w-28 sm:block" />
+      </div>
+    </div>
   );
 }
 

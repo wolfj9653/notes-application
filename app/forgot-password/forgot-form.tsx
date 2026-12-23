@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { requestPasswordReset, type AuthState } from "../login/actions";
 
 const initialState: AuthState = {};
@@ -29,6 +30,7 @@ export function ForgotForm() {
         <p className="text-sm text-green-700 dark:text-green-500">{state.message}</p>
       )}
       <Button type="submit" size="lg" disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Sending…" : "Send reset link"}
       </Button>
     </form>

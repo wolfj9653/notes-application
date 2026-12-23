@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { signup, type AuthState } from "../login/actions";
 
 const initialState: AuthState = {};
@@ -40,6 +41,7 @@ export function SignupForm() {
       )}
 
       <Button type="submit" size="lg" disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Creating account…" : "Create account"}
       </Button>
     </form>

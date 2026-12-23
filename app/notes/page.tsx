@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { signOut } from "../login/actions";
 import { NotesApp } from "./notes-app";
+import { NotesSkeleton } from "./notes-skeleton";
 import { NOTE_COLUMNS } from "./note-utils";
 import { ThemeToggle } from "../theme-toggle";
 import { WeatherSkeleton, WeatherWidget } from "./weather-widget";
@@ -55,9 +56,7 @@ async function NotesContent() {
 export default function NotesPage() {
   return (
     <main className="flex h-dvh flex-col">
-      <Suspense
-        fallback={<p className="p-4 text-sm text-muted-foreground">Loading…</p>}
-      >
+      <Suspense fallback={<NotesSkeleton />}>
         <NotesContent />
       </Suspense>
     </main>
