@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { updatePassword, type AuthState } from "../login/actions";
-import { inputClass, primaryButtonClass } from "../login/styles";
 
 const initialState: AuthState = {};
 
@@ -11,26 +13,26 @@ export function ResetForm() {
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">
-        New password
-        <input
+      <div className="grid gap-1.5">
+        <Label htmlFor="password">New password</Label>
+        <Input
+          id="password"
           name="password"
           type="password"
           autoComplete="new-password"
           required
           minLength={8}
-          className={inputClass}
         />
-        <span className="text-xs text-zinc-500">At least 8 characters.</span>
-      </label>
+        <span className="text-xs text-muted-foreground">At least 8 characters.</span>
+      </div>
       {state.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
       )}
-      <button disabled={pending} className={primaryButtonClass}>
+      <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Saving…" : "Save new password"}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
 
 type Theme = "light" | "dark" | "system";
 
@@ -38,14 +39,15 @@ export function ThemeToggle() {
   const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
 
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="icon"
       onClick={() => applyTheme(next)}
       title={`${LABELS[theme]} (click for ${next})`}
       aria-label={`${LABELS[theme]}. Switch to ${next}.`}
-      className="rounded-md border border-zinc-300 px-2.5 py-1.5 dark:border-zinc-700"
     >
       {ICONS[theme]}
-    </button>
+    </Button>
   );
 }

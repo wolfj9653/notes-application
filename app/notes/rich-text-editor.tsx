@@ -5,6 +5,8 @@ import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 type Props = {
   /** Initial HTML. The editor owns its content after mount; re-key it to load another note. */
@@ -32,8 +34,10 @@ function ToolbarButton({
   children: ReactNode;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant={active ? "secondary" : "ghost"}
+      size="sm"
       title={label}
       aria-label={label}
       aria-pressed={active}
@@ -41,17 +45,15 @@ function ToolbarButton({
       // Keep the text selection in the editor while clicking toolbar buttons.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`min-w-8 rounded px-2 py-1 text-sm hover:bg-zinc-200 disabled:opacity-40 dark:hover:bg-zinc-800 ${
-        active ? "bg-zinc-200 font-semibold dark:bg-zinc-800" : ""
-      }`}
+      className={active ? "min-w-8 font-semibold" : "min-w-8"}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
 const Divider = () => (
-  <span className="mx-1 h-5 w-px bg-zinc-300 dark:bg-zinc-700" aria-hidden />
+  <Separator orientation="vertical" className="mx-1 h-5" />
 );
 
 export function RichTextEditor({
@@ -154,7 +156,7 @@ export function RichTextEditor({
         <div
           role="toolbar"
           aria-label="Formatting"
-          className="flex flex-wrap items-center gap-0.5 border-y border-zinc-200 px-3 py-1 dark:border-zinc-800"
+          className="flex flex-wrap items-center gap-0.5 border-y px-3 py-1"
         >
           <ToolbarButton label="Bold" active={state.bold} onClick={() => chain().toggleBold().run()}>
             <span className="font-bold">B</span>

@@ -36,7 +36,7 @@ async function visitorIp() {
 export function WeatherSkeleton() {
   return (
     <div
-      className="h-9 w-24 animate-pulse rounded-md bg-zinc-200 dark:bg-zinc-800"
+      className="h-9 w-24 animate-pulse rounded-md bg-muted"
       aria-label="Loading weather"
     />
   );
@@ -48,7 +48,7 @@ export async function WeatherWidget() {
   const weather = await getCurrentWeather(await visitorIp());
 
   if (!weather) {
-    return <span className="text-xs text-zinc-500">Weather unavailable</span>;
+    return <span className="text-xs text-muted-foreground">Weather unavailable</span>;
   }
 
   return (
@@ -62,12 +62,12 @@ export async function WeatherWidget() {
       <div className="leading-tight">
         <p className="font-medium">
           {Math.round(weather.tempF)}°F
-          <span className="hidden font-normal text-zinc-500 sm:inline">
+          <span className="hidden font-normal text-muted-foreground sm:inline">
             {" "}
             · {weather.condition}
           </span>
         </p>
-        <p className="hidden text-xs text-zinc-500 sm:block">
+        <p className="hidden text-xs text-muted-foreground sm:block">
           {weather.city} ·{" "}
           {/* Required attribution for WeatherAPI.com's free plan. */}
           <a

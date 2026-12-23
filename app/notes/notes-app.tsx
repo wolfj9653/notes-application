@@ -1,6 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { RichTextEditor } from "./rich-text-editor";
 import {
@@ -18,12 +37,6 @@ type View = "notes" | "trash";
 type Patch = Partial<
   Pick<Note, "title" | "body" | "tags" | "pinned" | "deleted_at">
 >;
-
-// Header actions: highlight on hover (red for destructive ones).
-const actionClass =
-  "cursor-pointer rounded px-2 py-1 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-800";
-const dangerClass =
-  "cursor-pointer rounded px-2 py-1 text-red-600 transition-colors hover:bg-red-100 dark:hover:bg-red-950";
 
 const SAVE_DELAY_MS = 800;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -49,22 +62,19 @@ function TagEditor({
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-4 pb-2 text-xs">
       {tags.map((tag) => (
-        <span
-          key={tag}
-          className="inline-flex items-center gap-1 rounded-full bg-zinc-200 px-2 py-0.5 dark:bg-zinc-800"
-        >
+        <Badge key={tag} variant="secondary">
           #{tag}
           {!disabled && (
             <button
               type="button"
               aria-label={`Remove tag ${tag}`}
               onClick={() => onChange(tags.filter((t) => t !== tag))}
-              className="text-zinc-500 hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
             >
               ×
             </button>
           )}
-        </span>
+        </Badge>
       ))}
       {!disabled && (
         <input
@@ -86,7 +96,7 @@ function TagEditor({
             }
           }}
           onBlur={() => draft && add(draft)}
-          className="min-w-20 bg-transparent outline-none placeholder:text-zinc-400"
+          className="min-w-20 bg-transparent outline-none placeholder:text-muted-foreground"
         />
       )}
     </div>
@@ -107,6 +117,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
   const [editingOnMobile, setEditingOnMobile] = useState(false);
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Note | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -270,7 +281,6 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
   }
 
   async function deleteForever(note: Note) {
-    if (!window.confirm("Delete this note forever? This can't be undone.")) return;
     clearTimeout(timers.current.get(note.id));
     timers.current.delete(note.id);
     const { error } = await supabase.from("notes").delete().eq("id", note.id);
@@ -351,15 +361,11 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
         ? "Trash is empty."
         : "No notes yet. Tap “New note” to start."
       : "No matching notes.";
-  const tabClass = (active: boolean) =>
-    `flex-1 rounded-md px-2 py-1 text-xs ${
-      active ? "bg-zinc-200 font-medium dark:bg-zinc-800" : "text-zinc-500"
-    }`;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {error && (
-        <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-700">
+        <p role="alert" className="bg-destructive/10 px-4 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
@@ -367,64 +373,66 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
         <aside
           className={`${
             editingOnMobile ? "hidden" : "flex"
-          } w-full flex-col border-zinc-200 md:flex md:w-72 md:border-r dark:border-zinc-800`}
+          } w-full flex-col md:flex md:w-72 md:border-r`}
         >
           <div className="flex flex-col gap-2 p-3">
-            <button
+            <Button
               onClick={createNote}
               title="New note (Alt+N)"
-              className="w-full rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background"
+              size="lg"
+              className="w-full"
             >
               New note
-            </button>
-            <input
+            </Button>
+            <Input
               ref={searchRef}
               type="search"
               aria-label="Search notes"
               placeholder="Search (Ctrl+K)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
             />
             <div className="flex gap-1" role="tablist" aria-label="Notes or trash">
-              <button
+              <Button
                 role="tab"
                 aria-selected={view === "notes"}
+                variant={view === "notes" ? "secondary" : "ghost"}
+                size="sm"
                 onClick={() => switchView("notes")}
-                className={tabClass(view === "notes")}
+                className="flex-1"
               >
                 Notes ({activeCount})
-              </button>
-              <button
+              </Button>
+              <Button
                 role="tab"
                 aria-selected={view === "trash"}
+                variant={view === "trash" ? "secondary" : "ghost"}
+                size="sm"
                 onClick={() => switchView("trash")}
-                className={tabClass(view === "trash")}
+                className="flex-1"
               >
                 Trash ({trashCount})
-              </button>
+              </Button>
             </div>
             {view === "notes" && allTags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Filter by tag">
                 {allTags.map((tag) => (
-                  <button
+                  <Badge
                     key={tag}
+                    render={<button type="button" />}
                     aria-pressed={tagFilter === tag}
                     onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
-                    className={`rounded-full px-2 py-0.5 ${
-                      tagFilter === tag
-                        ? "bg-foreground text-background"
-                        : "bg-zinc-200 dark:bg-zinc-800"
-                    }`}
+                    variant={tagFilter === tag ? "default" : "secondary"}
+                    className="cursor-pointer"
                   >
                     #{tag}
-                  </button>
+                  </Badge>
                 ))}
               </div>
             )}
           </div>
           {visible.length === 0 && (
-            <p className="px-4 py-3 text-sm text-zinc-500">{emptyText}</p>
+            <p className="px-4 py-3 text-sm text-muted-foreground">{emptyText}</p>
           )}
           <ul className="flex-1 overflow-y-auto">
             {visible.map((note) => (
@@ -432,15 +440,15 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
                 <button
                   onClick={() => select(note.id)}
                   aria-current={note.id === selectedId}
-                  className={`w-full px-4 py-3 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
-                    note.id === selectedId ? "bg-zinc-100 dark:bg-zinc-900" : ""
+                  className={`w-full px-4 py-3 text-left text-sm hover:bg-muted ${
+                    note.id === selectedId ? "bg-muted" : ""
                   }`}
                 >
                   <span className="block truncate font-medium">
                     {note.pinned && <span aria-label="Pinned">📌 </span>}
                     {note.title || "Untitled"}
                   </span>
-                  <span className="block truncate text-zinc-500">
+                  <span className="block truncate text-muted-foreground">
                     {htmlToText(note.body) || "No content"}
                   </span>
                 </button>
@@ -457,74 +465,78 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
           {selected ? (
             <>
               <div className="flex items-center justify-between gap-2 px-4 pt-3 text-sm">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setEditingOnMobile(false)}
-                  className="text-zinc-500 md:invisible"
+                  className="text-muted-foreground md:invisible"
                 >
                   ← All notes
-                </button>
+                </Button>
                 <div className="flex items-center gap-3">
-                  <span className="text-zinc-500" aria-live="polite">
+                  <span className="text-muted-foreground" aria-live="polite">
                     {status === "saving" && "Saving…"}
                     {status === "saved" && "Saved"}
                   </span>
                   {inTrash ? (
                     <>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => restore(selected)}
-                        className={actionClass}
                       >
                         Restore
-                      </button>
-                      <button
-                        onClick={() => deleteForever(selected)}
-                        className={dangerClass}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setConfirmDelete(selected)}
                       >
                         Delete forever
-                      </button>
+                      </Button>
                     </>
                   ) : (
                     <>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() =>
                           edit(selected.id, { pinned: !selected.pinned }, 0)
                         }
                         aria-pressed={selected.pinned}
-                        className={actionClass}
                       >
                         {selected.pinned ? "Unpin" : "Pin"}
-                      </button>
-                      <details className="relative">
-                        <summary className={`${actionClass} list-none`}>
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={<Button variant="ghost" size="sm" />}
+                        >
                           Export
-                        </summary>
-                        <div className="absolute right-0 z-10 mt-1 flex w-40 flex-col rounded-md border border-zinc-200 bg-background p-1 shadow dark:border-zinc-700">
-                          <button
-                            className="rounded px-2 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
                             onClick={() => void exportMarkdown(selected)}
                           >
                             Markdown (.md)
-                          </button>
-                          <button
-                            className="rounded px-2 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                            onClick={() => window.print()}
-                          >
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => window.print()}>
                             Print / PDF
-                          </button>
-                        </div>
-                      </details>
-                      <button
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Button
+                        variant="destructive"
+                        size="sm"
                         onClick={() => moveToTrash(selected)}
-                        className={dangerClass}
                       >
                         Trash
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
               </div>
               {inTrash && (
-                <p className="mx-4 mt-2 rounded bg-zinc-100 px-3 py-1.5 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                <p className="mx-4 mt-2 rounded bg-muted px-3 py-1.5 text-sm text-muted-foreground">
                   This note is in the trash. Restore it to edit.
                 </p>
               )}
@@ -536,7 +548,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
                   onChange={(e) => edit(selected.id, { title: e.target.value })}
                   placeholder="Title"
                   maxLength={255}
-                  className="w-full bg-transparent px-4 py-3 text-2xl font-semibold outline-none placeholder:text-zinc-400"
+                  className="w-full bg-transparent px-4 py-3 text-2xl font-semibold outline-none placeholder:text-muted-foreground"
                 />
                 <TagEditor
                   key={`tags-${selected.id}`}
@@ -554,7 +566,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
                   onError={setError}
                 />
               </div>
-              <div className="flex justify-between border-t border-zinc-200 px-4 py-1.5 text-xs text-zinc-500 dark:border-zinc-800">
+              <div className="flex justify-between border-t px-4 py-1.5 text-xs text-muted-foreground">
                 <span>
                   {countWords(selected.body)}{" "}
                   {countWords(selected.body) === 1 ? "word" : "words"}
@@ -565,7 +577,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
               </div>
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-zinc-500">
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
               <p>
                 {view === "trash"
                   ? "Trash is empty."
@@ -574,17 +586,44 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
                     : "Select a note."}
               </p>
               {view === "notes" && activeCount === 0 && (
-                <button
-                  onClick={createNote}
-                  className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700"
-                >
+                <Button variant="outline" onClick={createNote}>
                   Create your first note
-                </button>
+                </Button>
               )}
             </div>
           )}
         </section>
       </div>
+
+      <AlertDialog
+        open={confirmDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this note forever?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmDelete?.title || "Untitled"} will be permanently deleted.
+              This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                const note = confirmDelete;
+                setConfirmDelete(null);
+                if (note) void deleteForever(note);
+              }}
+            >
+              Delete forever
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

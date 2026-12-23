@@ -6,7 +6,7 @@ export default function ResetPasswordPage() {
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
       <div>
         <h1 className="text-2xl font-semibold">Choose a new password</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           You&apos;ll be signed in once it&apos;s saved.
         </p>
       </div>

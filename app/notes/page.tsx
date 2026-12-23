@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui/button";
 import { signOut } from "../login/actions";
 import { NotesApp } from "./notes-app";
 import { NOTE_COLUMNS } from "./note-utils";
@@ -23,25 +24,25 @@ async function NotesContent() {
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <header className="flex items-center justify-between gap-4 border-b px-4 py-3">
         <h1 className="text-lg font-semibold">Notes</h1>
         <div className="flex items-center gap-3 text-sm">
           <Suspense fallback={<WeatherSkeleton />}>
             <WeatherWidget />
           </Suspense>
           <ThemeToggle />
-          <span className="hidden text-zinc-500 sm:inline">
+          <span className="hidden text-muted-foreground sm:inline">
             {userData.user.email}
           </span>
           <form action={signOut}>
-            <button className="rounded-md border border-zinc-300 px-3 py-1.5 dark:border-zinc-700">
+            <Button type="submit" variant="outline">
               Log out
-            </button>
+            </Button>
           </form>
         </div>
       </header>
       {error ? (
-        <p role="alert" className="p-4 text-sm text-red-700">
+        <p role="alert" className="p-4 text-sm text-destructive">
           Couldn&apos;t load your notes: {error.message}
         </p>
       ) : (
@@ -55,7 +56,7 @@ export default function NotesPage() {
   return (
     <main className="flex h-dvh flex-col">
       <Suspense
-        fallback={<p className="p-4 text-sm text-zinc-500">Loading…</p>}
+        fallback={<p className="p-4 text-sm text-muted-foreground">Loading…</p>}
       >
         <NotesContent />
       </Suspense>

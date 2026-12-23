@@ -7,7 +7,7 @@ export function AuthNotice() {
   const error = useSearchParams().get("error");
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className="text-sm text-destructive">
       {error === "oauth"
         ? "Couldn't sign in with GitHub. Please try again."
         : "That link is invalid or has expired. Log in, or request a new one."}

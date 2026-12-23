@@ -1,6 +1,8 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { signInWithGitHub } from "./actions";
 
 function GitHubIcon() {
@@ -11,16 +13,13 @@ function GitHubIcon() {
   );
 }
 
-function Button() {
+function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <button
-      disabled={pending}
-      className="flex w-full items-center justify-center gap-2 rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-    >
+    <Button type="submit" variant="outline" size="lg" className="w-full" disabled={pending}>
       <GitHubIcon />
       {pending ? "Redirecting to GitHub…" : "Continue with GitHub"}
-    </button>
+    </Button>
   );
 }
 
@@ -28,17 +27,17 @@ function Button() {
 export function GitHubButton() {
   return (
     <form action={signInWithGitHub}>
-      <Button />
+      <SubmitButton />
     </form>
   );
 }
 
 export function OrDivider() {
   return (
-    <div className="flex items-center gap-3 text-xs text-zinc-500" role="separator">
-      <span className="h-px flex-1 bg-zinc-300 dark:bg-zinc-700" />
+    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <Separator className="flex-1" />
       or
-      <span className="h-px flex-1 bg-zinc-300 dark:bg-zinc-700" />
+      <Separator className="flex-1" />
     </div>
   );
 }
