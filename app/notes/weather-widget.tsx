@@ -1,37 +1,17 @@
 import { headers } from "next/headers";
 import { Skeleton } from "@/components/ui/skeleton";
+import { clientIpFromForwardedFor } from "@/lib/client-ip";
 import { getCurrentWeather } from "@/lib/weather";
 
-// True for public IPv4 / IPv6 addresses; false for localhost and private ranges.
-function isPublicIp(ip: string) {
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
-    const [a, b] = ip.split(".").map(Number);
-    return !(
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 169 && b === 254)
-    );
-  }
-  if (ip.includes(":")) {
-    const lower = ip.toLowerCase();
-    return !(
-      lower === "::1" ||
-      lower.startsWith("fc") ||
-      lower.startsWith("fd") ||
-      lower.startsWith("fe80")
-    );
-  }
-  return false;
-}
-
-// The visitor's public IP, or null on localhost / private networks, where the
-// weather lookup falls back to the server's own public address.
+// The visitor's public IP, or null on localhost / private networks, where the weather
+// lookup falls back to this machine's own public address. Set TRUSTED_PROXY_HOPS to the
+// number of proxies you run in front of the app (default 1); see lib/client-ip.ts.
 async function visitorIp() {
-  const forwarded = (await headers()).get("x-forwarded-for")?.split(",")[0].trim();
-  return forwarded && isPublicIp(forwarded) ? forwarded : null;
+  const forwarded = (await headers()).get("x-forwarded-for");
+  return clientIpFromForwardedFor(
+    forwarded,
+    Number(process.env.TRUSTED_PROXY_HOPS) || 1,
+  );
 }
 
 export function WeatherSkeleton() {

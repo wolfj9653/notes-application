@@ -144,6 +144,7 @@ export function RichTextEditor({
       const src = await onUploadImage(file);
       editor?.chain().focus().setImage({ src, alt: file.name }).run();
     } catch (e) {
+      // uploadImage only throws our own plain-language messages.
       onError(e instanceof Error ? e.message : "Couldn't upload the image.");
     }
   }

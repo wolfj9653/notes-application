@@ -46,7 +46,7 @@ async function NotesContent() {
       <RaccoonParade />
       {error ? (
         <p role="alert" className="p-4 text-sm text-destructive">
-          Couldn&apos;t load your notes: {error.message}
+          Couldn&apos;t load your notes. Please refresh the page.
         </p>
       ) : (
         <NotesApp initialNotes={notes} />

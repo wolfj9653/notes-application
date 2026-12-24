@@ -1,5 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
+import { logError } from "./log";
+import { checkLimit } from "./rate-limit";
 import { createAdminClient } from "./supabase/admin";
 
 export type Weather = {
@@ -118,7 +120,7 @@ async function fetchFromApi(query: string): Promise<ApiResult | null> {
       },
     };
   } catch (error) {
-    console.error("Weather: request failed.", error instanceof Error ? error.name : error);
+    logError("Weather: request failed", error);
     return null;
   }
 }
@@ -142,7 +144,7 @@ async function saveWeather(admin: AdminClient, result: ApiResult) {
     condition_icon: weather.iconUrl.replace(/^https:/, ""),
     fetched_at: new Date().toISOString(),
   });
-  if (error) console.error(`Weather: couldn't save to cache: ${error.message}`);
+  if (error) logError("Weather: couldn't save to cache", error);
 }
 
 async function saveLocation(admin: AdminClient, ipHash: string, result: ApiResult) {
@@ -153,7 +155,7 @@ async function saveLocation(admin: AdminClient, ipHash: string, result: ApiResul
     lon: result.lon,
     resolved_at: new Date().toISOString(),
   });
-  if (error) console.error(`Weather: couldn't save location: ${error.message}`);
+  if (error) logError("Weather: couldn't save location", error);
 
   // Housekeeping: drop visitor rows nobody has used for a day.
   const cutoff = new Date(Date.now() - IP_ROW_MAX_AGE_MS).toISOString();
@@ -174,9 +176,20 @@ export async function getCurrentWeather(visitorIp: string | null): Promise<Weath
   const subject = visitorIp ?? (await serverPublicIp()) ?? "auto:ip";
   const admin = createAdminClient();
 
+  // Only calls that reach WeatherAPI are rate limited; cache hits cost nothing. When the
+  // limit is hit this behaves like the API being down: stale cached weather, or none.
+  async function callApi(query: string) {
+    const limit = await checkLimit("weather", { ip: subject });
+    if (!limit.ok) {
+      log("rate limit reached, not calling the API");
+      return null;
+    }
+    return fetchFromApi(query);
+  }
+
   if (!admin) {
     log("no SUPABASE_SECRET_KEY, fetching without a cache");
-    return (await fetchFromApi(subject))?.weather ?? null;
+    return (await callApi(subject))?.weather ?? null;
   }
 
   try {
@@ -196,12 +209,12 @@ export async function getCurrentWeather(visitorIp: string | null): Promise<Weath
         .maybeSingle<WeatherRow>();
 
       if (row && isFresh(row.fetched_at)) {
-        log(`cache hit for ${row.city}`);
+        log("cache hit"); // no city name: it comes from the visitor's IP
         return rowToWeather(row);
       }
 
       log("cached weather expired, refreshing");
-      const result = await fetchFromApi(`${ipRow.lat},${ipRow.lon}`);
+      const result = await callApi(`${ipRow.lat},${ipRow.lon}`);
       if (result) {
         await saveBoth(admin, ipHash, result);
         return result.weather;
@@ -210,7 +223,7 @@ export async function getCurrentWeather(visitorIp: string | null): Promise<Weath
     }
 
     log("new or expired visitor location, calling the API");
-    const result = await fetchFromApi(subject);
+    const result = await callApi(subject);
     if (result) {
       await saveBoth(admin, ipHash, result);
       return result.weather;
@@ -226,7 +239,7 @@ export async function getCurrentWeather(visitorIp: string | null): Promise<Weath
     }
     return null;
   } catch (error) {
-    console.error("Weather: cache error, fetching without it.", error instanceof Error ? error.message : error);
-    return (await fetchFromApi(subject))?.weather ?? null;
+    logError("Weather: cache error, fetching without it", error);
+    return (await callApi(subject))?.weather ?? null;
   }
 }

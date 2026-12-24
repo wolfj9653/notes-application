@@ -22,6 +22,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
+import { firstError, imageFileSchema } from "@/lib/validation";
+import { deleteNote, saveNote } from "./actions";
 import { RichTextEditor } from "./rich-text-editor";
 import {
   MAX_TAG_LENGTH,
@@ -29,7 +31,9 @@ import {
   NOTE_COLUMNS,
   countWords,
   htmlToText,
+  looksLikeImage,
   normalizeTag,
+  noteImagePaths,
   type Note,
 } from "./note-utils";
 
@@ -40,7 +44,6 @@ type Patch = Partial<
 >;
 
 const SAVE_DELAY_MS = 800;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function TagEditor({
   tags,
@@ -135,23 +138,21 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
       timers.current.delete(id);
       const note = notesRef.current.find((n) => n.id === id);
       if (!note) return;
-      const { data, error } = await supabase
-        .from("notes")
-        .update({
-          title: note.title,
-          body: note.body,
-          pinned: note.pinned,
-          tags: note.tags,
-          deleted_at: note.deleted_at,
-        })
-        .eq("id", id)
-        .select("updated_at")
-        .single();
-      if (error) {
+      // Saved through a Server Action, which validates the note with Zod again.
+      const result = await saveNote({
+        id,
+        title: note.title,
+        body: note.body,
+        pinned: note.pinned,
+        tags: note.tags,
+        deleted_at: note.deleted_at,
+      });
+      if (!result.ok) {
         setStatus("error");
-        setError(`Couldn't save: ${error.message}`);
+        setError(`Couldn't save: ${result.error}`);
         return;
       }
+      const data = { updated_at: result.updated_at };
       setError(null);
       setStatus(timers.current.size > 0 ? "saving" : "saved");
       commit(
@@ -160,7 +161,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
         ),
       );
     },
-    [supabase, commit],
+    [commit],
   );
 
   // Updates the UI immediately and saves to Supabase after a short pause.
@@ -260,7 +261,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
       .single();
     setCreating(false);
     if (error) {
-      setError(`Couldn't create the note: ${error.message}`);
+      setError("Couldn't create the note. Please try again.");
       return;
     }
     setView("notes");
@@ -288,22 +289,26 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
   async function deleteForever(note: Note) {
     clearTimeout(timers.current.get(note.id));
     timers.current.delete(note.id);
-    const { error } = await supabase.from("notes").delete().eq("id", note.id);
-    if (error) {
-      setError(`Couldn't delete the note: ${error.message}`);
+    const result = await deleteNote(note.id);
+    if (!result.ok) {
+      setError(`Couldn't delete the note: ${result.error}`);
       return;
     }
     setError(null);
     selectNextAfter(note.id);
     commit(notesRef.current.filter((n) => n.id !== note.id));
+    // Remove the note's uploaded images too (the storage policy only lets you delete your own).
+    const images = noteImagePaths(note.body);
+    if (images.length > 0) {
+      void supabase.storage.from("note-images").remove(images);
+    }
   }
 
   async function uploadImage(file: File) {
-    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
-      throw new Error("Only PNG, JPEG, GIF or WebP images can be added.");
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      throw new Error("Images must be 5 MB or smaller.");
+    const checked = imageFileSchema.safeParse({ type: file.type, size: file.size });
+    if (!checked.success) throw new Error(firstError(checked.error));
+    if (!(await looksLikeImage(file))) {
+      throw new Error("That file doesn't look like a real image.");
     }
     const {
       data: { user },
@@ -315,7 +320,7 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
     const { error } = await supabase.storage
       .from("note-images")
       .upload(path, file, { contentType: file.type });
-    if (error) throw new Error(`Couldn't upload the image: ${error.message}`);
+    if (error) throw new Error("Couldn't upload the image. Check the file and try again.");
     return supabase.storage.from("note-images").getPublicUrl(path).data
       .publicUrl;
   }
