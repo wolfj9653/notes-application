@@ -157,7 +157,20 @@ If you add a custom domain later, add it to `SITE_URL` and to the Redirect URLs,
 2. Add a note, refresh, and check it is still there.
 3. Open the browser console on `/notes` and confirm there are no "violates the Content Security Policy" errors.
 4. Check the response headers (browser dev tools → Network → the page request). You should see `Strict-Transport-Security`, `Content-Security-Policy` and `X-Frame-Options`.
-5. Work through the **Before going live** checklist in [SECURITY.md](SECURITY.md).
+5. Click **Continue with GitHub** (if you turned it on) and confirm you end up signed in on `/notes`.
+6. Work through the **Before going live** checklist in [SECURITY.md](SECURITY.md).
+
+### If something goes wrong
+
+These are the problems people hit on a first deploy:
+
+| What you see | Cause and fix |
+| --- | --- |
+| "Sign-in isn't configured correctly" on sign-up, log-in, GitHub or password reset | `SITE_URL` is missing or not a valid address. Set it in Vercel for **Production** as `https://<project-name>.vercel.app` (with `https://`, no quotes, no trailing slash), then **redeploy**. Vercel only applies variable changes to new deployments. The runtime logs say either "SITE_URL is not set" or "SITE_URL is not a valid URL". |
+| GitHub or an email link sends you to `localhost` | Supabase's **Site URL** is still the local one. In Supabase → Authentication → URL Configuration, set **Site URL** to your live address and add `https://<project-name>.vercel.app/auth/callback` to **Redirect URLs**. No redeploy needed. |
+| A variable saved in Vercel but the app acts as if it is missing | The variable isn't ticked for **Production**, or the live build is older than the change. Check the environments next to it and redeploy. |
+| Sign-in works but rate limits seem weak | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` aren't set, so limits fall back to per-instance memory. |
+
 
 ### About `TRUSTED_PROXY_HOPS`
 
