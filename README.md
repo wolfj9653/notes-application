@@ -52,7 +52,7 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
 
 The weather widget is optional. To enable it, get a free key at [weatherapi.com](https://www.weatherapi.com/) and add it as `WEATHER_API_KEY=your-key` (no `NEXT_PUBLIC_` prefix, so it stays on the server). Without it the header shows "Weather unavailable".
 
-Set `SITE_URL` (for example `http://localhost:3001`) to the address the app is served from. It is used in confirmation, password-reset and GitHub sign-in links, and is required in production. Behind a proxy, optionally set `TRUSTED_PROXY_HOPS` (default 1). Also run `supabase/migrations/20261224000000_note_size_limits.sql` in the SQL Editor. Log-in, sign-up, password reset and weather lookups are rate limited: in memory locally, or with Upstash Redis if you set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (recommended in production). See [SECURITY.md](SECURITY.md) for the security notes.
+Set `SITE_URL` (for example `http://localhost:3001`) to the address the app is served from. It is used in confirmation, password-reset and GitHub sign-in links, and is required in production. Behind a proxy, optionally set `TRUSTED_PROXY_HOPS` (default 1). Log-in, sign-up, password reset and weather lookups are rate limited: in memory locally, or with Upstash Redis if you set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (recommended in production). See [SECURITY.md](SECURITY.md) for the security notes.
 
 To cache the weather, also add your Supabase **secret key** (Project Settings → API Keys) as `SUPABASE_SECRET_KEY=your-key`. This one is powerful: it bypasses Row Level Security, so keep it server-side only. It is read only by `lib/supabase/admin.ts`, never prefix it with `NEXT_PUBLIC_`, and never commit it. Without it the weather still works, just uncached.
 
@@ -64,8 +64,8 @@ In the Supabase dashboard, open the **SQL Editor** and run these files from `sup
 
 1. `20261222000000_create_notes.sql` creates the `notes` table, its Row Level Security policies and its access grants.
 2. `20261222000100_notes_tags_trash_images.sql` adds tags, trash, and the `note-images` storage bucket.
-
 3. `20261222000200_weather_cache.sql` (optional) creates the two weather cache tables. They are locked down: browsers and signed-in users cannot read or write them.
+4. `20261224000000_note_size_limits.sql` adds database limits on note and tag size, so they hold even if someone bypasses the app.
 
 All are safe to run again.
 
@@ -101,6 +101,83 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000). If that port is taken, Next.js picks another one and prints it. Use that port in the redirect URL above.
+
+## Deploying
+
+These steps use [Vercel](https://vercel.com), which suits Next.js and builds straight from GitHub. Any host that runs Node works too (see the end of this section).
+
+You need free accounts at Vercel, Supabase and [Upstash](https://upstash.com). Do these in order.
+
+### 1. Prepare Supabase
+
+- Run **all** the migrations in [step 3](#3-set-up-the-database) on the Supabase project the live app will use, including `20261224000000_note_size_limits.sql`.
+- Leave **Confirm email** switched **on** (Authentication → Providers → Email) so people have to prove they own their address.
+
+### 2. Create the rate-limit database
+
+In the Upstash console choose **Create Database** (Redis; the free tier is plenty) and pick a region near your Vercel region. Open its **REST API** section and copy the **REST URL** and **REST token**.
+
+This is optional but strongly recommended. Without it, rate limiting falls back to per-instance memory, which does little on serverless hosting.
+
+### 3. Import the project into Vercel
+
+1. In Vercel choose **Add New → Project** and import this repository. The framework is detected as Next.js.
+2. **Choose the project name now.** Your address will be `https://<project-name>.vercel.app`, and you need it for `SITE_URL`.
+3. Before the first deploy, add these **Environment Variables**:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same page (the `sb_publishable_` key) |
+| `SUPABASE_SECRET_KEY` | Same page, **secret** key. Mark it **Sensitive** |
+| `WEATHER_API_KEY` | Your weatherapi.com key. Mark it **Sensitive** (optional: without it the widget says "Weather unavailable") |
+| `UPSTASH_REDIS_REST_URL` | Step 2 |
+| `UPSTASH_REDIS_REST_TOKEN` | Step 2. Mark it **Sensitive** |
+| `SITE_URL` | `https://<project-name>.vercel.app` (no trailing slash, no path) |
+| `TRUSTED_PROXY_HOPS` | Optional, default `1`. See below |
+
+Never paste these values into a chat, an issue or a commit. The two `NEXT_PUBLIC_` values are public by design; the others are not, and must never get a `NEXT_PUBLIC_` prefix.
+
+4. Click **Deploy**.
+
+### 4. Tell Supabase about the live address
+
+In Supabase go to **Authentication → URL Configuration** and:
+
+- set **Site URL** to `https://<project-name>.vercel.app`;
+- add `https://<project-name>.vercel.app/auth/callback` to **Redirect URLs** (keep the localhost one for development).
+
+Use exact addresses, not wildcards. GitHub sign-in needs no change on GitHub's side, because it returns through Supabase's own callback.
+
+If you add a custom domain later, add it to `SITE_URL` and to the Redirect URLs, then redeploy.
+
+### 5. Check it works
+
+1. Open the site and sign up with a real email, then confirm it from the email you receive.
+2. Add a note, refresh, and check it is still there.
+3. Open the browser console on `/notes` and confirm there are no "violates the Content Security Policy" errors.
+4. Check the response headers (browser dev tools → Network → the page request). You should see `Strict-Transport-Security`, `Content-Security-Policy` and `X-Frame-Options`.
+5. Work through the **Before going live** checklist in [SECURITY.md](SECURITY.md).
+
+### About `TRUSTED_PROXY_HOPS`
+
+The app reads the visitor's IP from the `x-forwarded-for` header, counting from the right so a visitor can't fake it. `TRUSTED_PROXY_HOPS` is how many proxies *you* run in front of the app. On Vercel the default of `1` should be right, but confirm what your host sends. A wrong value makes the rate limits either useless or shared by everyone.
+
+### Other hosts
+
+Anything that runs Node 20+ works:
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+Set the same environment variables, serve the app over **HTTPS** (put it behind a reverse proxy or your host's TLS; the security headers and secure cookies assume it), and set `TRUSTED_PROXY_HOPS` to match your proxy chain. The app does not need a database of its own: all data lives in Supabase.
+
+### Updating
+
+Pushing to `main` redeploys automatically on Vercel. New migrations in `supabase/migrations/` are **not** applied automatically: run them in the Supabase SQL Editor before (or right after) deploying code that needs them.
 
 ## Scripts
 
