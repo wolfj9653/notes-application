@@ -141,3 +141,7 @@ This project uses a recent Next.js with changes from older versions (for example
 ## Not built yet
 
 Folders, sharing notes by link, realtime sync across devices, and AI features.
+
+## License
+
+[MIT](LICENSE).
