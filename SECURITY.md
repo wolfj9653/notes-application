@@ -7,8 +7,11 @@ reassuring. Where something was **not** tested, it says so.
 - **Last reviewed:** 2026-12-24, at commit `d8179a0`
 - **Method:** manual code review, git-history secret scan, `npm audit`, live attack tests against
   the database and storage, a local production build for headers. **Not** a penetration test.
-- **Deployment:** none yet. The app has only run on `localhost`. Anything marked "deploy" is
-  untested in a real environment.
+- **Deployment:** live on Vercel since 2026-12-24 (<https://notes-application-theta-lovat.vercel.app>).
+  Checked from outside on the day it went live: response headers, the http to https redirect, redirects
+  for signed-out visitors, the `/auth/callback` hardening and the CSP on the log-in page (see
+  [Live check](#live-check-2026-12-24)). Anything that needs a signed-in session has **not** been
+  checked on the live site.
 - **Not legal advice.** The privacy section describes what the software does; it is not a legal
   privacy policy (see [Privacy](#privacy-and-data-deletion)).
 
@@ -27,7 +30,7 @@ reassuring. Where something was **not** tested, it says so.
 11. [Incident response](#incident-response)
 12. [Other controls](#other-controls-xss-headers-dependencies)
 13. [Before going live](#before-going-live)
-14. [Not verified](#not-verified)
+14. [Live check](#live-check-2026-12-24) and [Not verified](#not-verified)
 15. [Deferred](#deferred-on-purpose-or-not-yet-done)
 
 ## Reporting a vulnerability
@@ -81,8 +84,8 @@ limits and security headers. It is **not ready to launch publicly** until the it
   URL-safe characters.
 - **Session cookies** are managed by `@supabase/ssr`: `SameSite=Lax`, `Path=/`, 400-day max age,
   **not `HttpOnly`** (the browser client must read them). Production builds set the **`Secure`**
-  flag (`authCookieOptions` in `lib/supabase/env.ts`, passed to all three Supabase clients); this
-  is not yet confirmed on a deployed https URL. Session lifetime and
+  flag (`authCookieOptions` in `lib/supabase/env.ts`, passed to all three Supabase clients); the
+  flag could not be confirmed on the live site because the cookie only exists after sign-in. Session lifetime and
   refresh-token rules are Supabase dashboard settings that this review could not see.
 - **Not present:** multi-factor authentication, a "sign out everywhere" button, and re-entering the
   old password before changing it.
@@ -345,8 +348,9 @@ Nothing here is done by the code alone.
 - [ ] **Set `WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** in the host only, and run the weather-cache
       migration there if it is a different Supabase project.
 - [ ] **Confirm the `Secure` flag on auth cookies** in the browser on the deployed https URL (the code sets it in production builds).
-- [ ] **Re-check headers on the real URL**, and open a signed-in `/notes` with the console open to
-      confirm there are **no CSP violations**. That page has never been checked under the CSP.
+- [x] **Re-check headers on the real URL** (done 2026-12-24, see Live check).
+- [ ] **Open a signed-in `/notes` on the live site with the console open** and confirm there are **no
+      CSP violations**. That page has never been checked under the CSP.
 - [ ] **Supabase dashboard review**, none of which this audit could see: email confirmation on,
       leaked-password protection and a stronger minimum length if the plan offers them, auth rate
       limits, session lifetime, the GitHub provider's secret, backups and their retention.
@@ -355,6 +359,24 @@ Nothing here is done by the code alone.
 - [ ] **Rotate the weather API key** (it was pasted into a chat session).
 - [ ] **Publish a real privacy policy** and add a monitored security contact.
 - [ ] Re-run `npm audit` and `npm outdated` before release.
+
+## Live check (2026-12-24)
+
+Read-only requests and one page load against the deployed site, from outside:
+
+- **Headers** on `/login`, `/signup`, `/forgot-password`, the `/notes` redirect and a 404: all carry
+  `Strict-Transport-Security: max-age=31536000`, the Content-Security-Policy, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy`.
+- **HTTPS:** `http://` requests get a 308 redirect to `https://`.
+- **Routes:** `/notes` redirects signed-out visitors to `/login`; `/` redirects to `/notes`.
+- **`/auth/callback`:** `next=//evil.com`, `next=https://evil.com` and a malformed `code` all end at the
+  live `/login?error=link`; nothing redirects off-site. A junk `?error=` value is not reflected.
+- **CSP in a real browser:** the log-in page loaded with no violations from the app, an injected
+  external script was blocked, and one wrong log-in returned "Invalid email or password.", so the
+  Server Action and the Supabase connection work in production.
+- **Not covered:** anything behind a sign-in, the `Secure` cookie flag, the confirmation-email link
+  (it tests `SITE_URL` and the Supabase redirect URLs), Upstash-backed rate limits, and what Vercel
+  actually puts in `x-forwarded-for` (the default of one trusted proxy is an assumption).
 
 ## Not verified
 
@@ -369,7 +391,9 @@ Stated plainly so they aren't mistaken for tested:
 - The new error mappings (sign-up, password update, note saves) have not been triggered live.
 - Encryption at rest, backups and session settings rest on Supabase's documentation and defaults, not
   on anything seen in this project's dashboard.
-- No deployed environment, TLS or hosting configuration has been examined, and the other app that
+- On the live site, only signed-out behaviour was examined. Signed-in pages, the sign-up confirmation
+  email link, the cookie flags, Upstash rate limiting and the real `x-forwarded-for` handling were not.
+  The other app that
   shares this Supabase project was not reviewed.
 
 ## Deferred (on purpose or not yet done)
