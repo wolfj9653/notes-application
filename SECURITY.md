@@ -10,8 +10,9 @@ reassuring. Where something was **not** tested, it says so.
 - **Deployment:** live on Vercel since 2026-12-24 (<https://notes-application-theta-lovat.vercel.app>).
   Checked from outside on the day it went live: response headers, the http to https redirect, redirects
   for signed-out visitors, the `/auth/callback` hardening and the CSP on the log-in page (see
-  [Live check](#live-check-2026-12-24)). Anything that needs a signed-in session has **not** been
-  checked on the live site.
+  [Live check](#live-check-2026-12-24)). The owner then reported, and this review did not observe,
+  that GitHub sign-in works and that the console is clean on `/notes` after sign-up. Upstash is not
+  set up yet, so rate limits still run per instance.
 - **Not legal advice.** The privacy section describes what the software does; it is not a legal
   privacy policy (see [Privacy](#privacy-and-data-deletion)).
 
@@ -340,17 +341,20 @@ Nothing here is done by the code alone.
 - [ ] **Run the migration** `supabase/migrations/20261224000000_note_size_limits.sql` in the Supabase
       SQL Editor. It is not confirmed applied; until then only the app, not the database, enforces
       body and tag size.
-- [ ] **Set `SITE_URL`** to the real https origin in the host's environment, and keep Supabase's
+- [x] **Set `SITE_URL`** to the real https origin in the host's environment, and keep Supabase's
       Redirect URLs to exact addresses (local and production `/auth/callback`, no wildcards).
+      Done 2026-12-24. See "First-deploy findings" for what went wrong first.
 - [ ] **Create an Upstash Redis database** and set both `UPSTASH_REDIS_REST_*` variables in the host.
-- [ ] **Set `TRUSTED_PROXY_HOPS`** to the number of proxies you run in front of the app, and check
-      what your host puts in `x-forwarded-for`. Wrong values make the IP limits useless or shared by everyone.
-- [ ] **Set `WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** in the host only, and run the weather-cache
-      migration there if it is a different Supabase project.
+- [ ] **`TRUSTED_PROXY_HOPS`** is set to 1 in Vercel, but what Vercel puts in `x-forwarded-for` has
+      **not** been checked. Verify it before trusting the IP limits.
+- [x] **`WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** are set in Vercel (the weather key for Production and Preview,
+      the secret key for Production only, as a sensitive variable). Whether the weather-cache migration has been run on this project is not confirmed.
 - [ ] **Confirm the `Secure` flag on auth cookies** in the browser on the deployed https URL (the code sets it in production builds).
 - [x] **Re-check headers on the real URL** (done 2026-12-24, see Live check).
-- [ ] **Open a signed-in `/notes` on the live site with the console open** and confirm there are **no
-      CSP violations**. That page has never been checked under the CSP.
+- [x] **Signed-in `/notes` on the live site, console open, no CSP violations.** Reported clean by the
+      owner on 2026-12-24 after sign-up; this review did not see it. Worth one more look after any CSP change.
+- [x] **Supabase Site URL and Redirect URLs** now point at the live address (fixed by the owner on
+      2026-12-24; GitHub sign-in works after it).
 - [ ] **Supabase dashboard review**, none of which this audit could see: email confirmation on,
       leaked-password protection and a stronger minimum length if the plan offers them, auth rate
       limits, session lifetime, the GitHub provider's secret, backups and their retention.
@@ -378,6 +382,27 @@ Read-only requests and one page load against the deployed site, from outside:
   (it tests `SITE_URL` and the Supabase redirect URLs), Upstash-backed rate limits, and what Vercel
   actually puts in `x-forwarded-for` (the default of one trusted proxy is an assumption).
 
+### First-deploy findings (2026-12-24)
+
+What actually went wrong on the first deploy, so the same mistakes are not repeated:
+
+- **`SITE_URL` was missing, then malformed.** The app refuses to build sign-in links without a valid
+  `SITE_URL` in production, so sign-up, log-in, GitHub and password reset all failed with "Sign-in isn't
+  configured correctly". The first saved value was not a valid URL (the runtime log said so). It was
+  removed and re-added, then redeployed, and password reset worked.
+- **Supabase's Site URL was still `localhost`.** After approving on GitHub the browser landed on a
+  localhost page. Fixed in the Supabase dashboard (Site URL plus the exact live `/auth/callback`
+  Redirect URL).
+- **Variables were only partly imported.** Vercel had four of the planned variables until the rest
+  were added from the command line: `SUPABASE_SECRET_KEY`, `TRUSTED_PROXY_HOPS`. The two
+  `UPSTASH_REDIS_REST_*` variables are still not set; the logs confirm rate limiting is using per-process
+  memory.
+- **Secret-handling slips, both contained:** the Vercel CLI wrote a `VERCEL_OIDC_TOKEN` into the
+  local `.env.local` (removed; the file is git-ignored). A file holding the production secrets
+  (`.env.vercel`) was created for import and should be deleted now that Vercel has them.
+
+The repo and GitHub were never given any of these values.
+
 ## Not verified
 
 Stated plainly so they aren't mistaken for tested:
@@ -391,8 +416,9 @@ Stated plainly so they aren't mistaken for tested:
 - The new error mappings (sign-up, password update, note saves) have not been triggered live.
 - Encryption at rest, backups and session settings rest on Supabase's documentation and defaults, not
   on anything seen in this project's dashboard.
-- On the live site, only signed-out behaviour was examined. Signed-in pages, the sign-up confirmation
-  email link, the cookie flags, Upstash rate limiting and the real `x-forwarded-for` handling were not.
+- On the live site this review itself only examined signed-out behaviour. Signed-in pages, the sign-up
+  confirmation email link, the cookie flags, Upstash rate limiting and the real `x-forwarded-for`
+  handling were not examined; the owner reported GitHub sign-in and a clean console on `/notes`.
   The other app that
   shares this Supabase project was not reviewed.
 
