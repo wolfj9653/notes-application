@@ -1,137 +1,145 @@
 # Security
 
-What this app protects, what protects it, what has and hasn't been checked, and what was
-knowingly left for later. Written to be accurate rather than reassuring: where something was
-not tested, it says so.
+How the Notes App handles security and privacy: what it protects, what protects it, what was
+checked, and what was deliberately left for later. Written to be accurate rather than
+reassuring. Where something was **not** tested, it says so.
 
-- **Last reviewed:** 2026-12-24 (changes since commit `0939d50`, not yet committed when written)
+- **Last reviewed:** 2026-12-24, at commit `d8179a0`
 - **Method:** manual code review, git-history secret scan, `npm audit`, live attack tests against
-  the database and storage, local production build for headers. **Not** a penetration test.
-- **Deployment:** none yet. The app has only run on `localhost`. Everything marked "deploy" below
-  is untested in a real environment.
+  the database and storage, a local production build for headers. **Not** a penetration test.
+- **Deployment:** none yet. The app has only run on `localhost`. Anything marked "deploy" is
+  untested in a real environment.
+- **Not legal advice.** The privacy section describes what the software does; it is not a legal
+  privacy policy (see [Privacy](#privacy-and-data-deletion)).
+
+## Contents
+
+1. [Reporting a vulnerability](#reporting-a-vulnerability)
+2. [Posture and scope](#posture-and-scope)
+3. [Authentication](#authentication)
+4. [Multi-tenancy isolation](#multi-tenancy-isolation)
+5. [Input validation](#input-validation)
+6. [Rate limiting](#rate-limiting)
+7. [Secret handling](#secret-handling)
+8. [Logging](#logging)
+9. [Encryption](#encryption)
+10. [Privacy and data deletion](#privacy-and-data-deletion)
+11. [Incident response](#incident-response)
+12. [Other controls](#other-controls-xss-headers-dependencies)
+13. [Before going live](#before-going-live)
+14. [Not verified](#not-verified)
+15. [Deferred](#deferred-on-purpose-or-not-yet-done)
 
 ## Reporting a vulnerability
 
 Please report privately, not in a public issue: open the repository's **Security** tab and choose
-**Report a vulnerability**, with what you found, how to reproduce it, and the impact. Allow a
+**Report a vulnerability**. Include what you found, how to reproduce it, and the impact. Allow a
 reasonable time for a fix before sharing details. This is a personal project: no bounty, no SLA.
+Please do not access other people's data, run load tests, or test against anyone else's deployment.
 
-> **Not yet working:** private vulnerability reporting must first be switched on in the GitHub
-> repo under **Settings → Code security**. Until then the link above does nothing.
+> **Not yet working:** private vulnerability reporting must first be switched on in the GitHub repo
+> under **Settings → Code security**. Until then the link above does nothing.
 
-## Posture
+## Posture and scope
 
-**What is at stake.** Each user's private notes (rich text, tags, images), their email address and
+**What is at stake.** Each user's private notes (rich text, tags, images), their email address, a
 password hash (held by Supabase Auth), and a GitHub identity if they sign in that way. Nothing
-financial. Notes are not end-to-end encrypted: Supabase (and anyone with the project's secret key
-or dashboard access) can read them.
+financial. Notes are **not end-to-end encrypted**: Supabase, and anyone with the project's dashboard
+or secret key, can read them.
 
-**Architecture that matters for security.**
-- Next.js 16 server, Supabase for auth, Postgres, and file storage. The browser talks to Supabase
-  directly with a public "publishable" key, so **Row Level Security (RLS) in the database is the
-  real access control**; the app's own checks are a second layer.
-- A server-only secret key exists for exactly one job (the weather cache).
-- No user-to-user features: no sharing, no public notes. That is why cross-user isolation is the
-  main property to defend, and why adding sharing means re-auditing.
+**Architecture that matters.** A Next.js 16 server plus Supabase (auth, Postgres, file storage). The
+browser talks to Supabase directly with a public "publishable" key, so **Row Level Security in the
+database is the real access control** and the app's own checks are a second layer. A server-only
+secret key exists for one job: the weather cache. There are no user-to-user features (no sharing, no
+public notes), so cross-user isolation is the main property to defend, and adding sharing means
+re-auditing.
 
-**Overall.** For a local, single-owner project the posture is good: no known vulnerable
-dependencies, no secrets in git, tested database isolation, validated inputs, rate limits, and
-security headers. It is **not ready to launch publicly** until the deploy items under
+**Overall.** No critical or high findings. For a local, single-owner project the posture is good: no
+known vulnerable dependencies, no secrets in git, tested database isolation, validated input, rate
+limits and security headers. It is **not ready to launch publicly** until the items in
 [Before going live](#before-going-live) are done.
 
-**Result of this review.** No critical or high findings. Findings fixed in code are listed under
-Controls; the rest are under [Deferred](#deferred-on-purpose-or-not-yet-done).
+## Authentication
 
-## Controls
-
-### Authentication and sessions
-- Supabase Auth: email/password (with email confirmation expected) and GitHub OAuth, PKCE flow.
-- `/notes` and `/reset-password` redirect signed-out visitors to `/login` in `proxy.ts`, and the
-  notes page calls `supabase.auth.getUser()` again. The user id is never taken from the client.
+- **Mechanisms:** Supabase Auth with email/password (email confirmation expected; not confirmed in
+  the dashboard) and GitHub OAuth, using the PKCE flow. The GitHub client ID and secret live only in
+  the Supabase dashboard, never in this repo.
+- **Passwords** are hashed by Supabase (bcrypt); the app never stores or logs them. The server
+  requires 8 to 72 bytes on sign-up and reset (72 is bcrypt's limit); Supabase applies its own rules
+  on top. Log-in accepts any existing password up to a sane length.
+- **Route protection:** `proxy.ts` redirects signed-out visitors away from `/notes` and
+  `/reset-password`, and the notes page calls `supabase.auth.getUser()` again. The user id is never
+  taken from the client. Signed-in users are redirected away from `/login` and `/signup`.
 - **No account probing:** a failed log-in says "Invalid email or password."; signing up with an
   existing email gets the same reply as a new sign-up; password reset always answers identically.
-  "Confirm your email first" appears only after the correct password.
-- **Emailed and OAuth links** use the `SITE_URL` environment variable, not request headers, so a
-  forged `Host`/`Origin` can't make us email a link to an attacker's site. Production **refuses**
-  to build links if `SITE_URL` is unset. Supabase's own Redirect URL allowlist is a second guard.
+  "Confirm your email first" appears only after the correct password was given.
+- **Emailed and OAuth links** use the `SITE_URL` environment variable, never request headers, so a
+  forged `Host` or `Origin` can't make the app email a link to an attacker's site. Production
+  **refuses** to build links if `SITE_URL` is unset. Supabase's Redirect URL allowlist is a second guard.
 - **`/auth/callback`:** `next` is an allowlist (`/notes`, `/reset-password`), so `//evil.com`,
   `/\evil.com`, full URLs and encoded variants all fall back to `/notes`. `code` must be 1 to 512
   URL-safe characters.
-- Passwords: 8 to 72 bytes enforced on the server (72 is bcrypt's limit); Supabase applies its own
-  rules on top.
+- **Session cookies** are managed by `@supabase/ssr`: `SameSite=Lax`, `Path=/`, 400-day max age,
+  **not `HttpOnly`** (the browser client must read them) and **no `Secure` flag set by default**.
+  Setting `Secure` in production is a known open item (see Deferred). Session lifetime and
+  refresh-token rules are Supabase dashboard settings that this review could not see.
+- **Not present:** multi-factor authentication, a "sign out everywhere" button, and re-entering the
+  old password before changing it.
 
-### Database and storage (the part that matters most)
-- **RLS is on for `notes`**, with separate select/insert/update/delete policies keyed to
-  `auth.uid()`; the update policy has `with check`, so a user can't hand a note to someone else.
-  Signed-out visitors get no table privileges.
-- **Storage bucket `note-images`:** PNG/JPEG/GIF/WebP only, 5 MB max, uploads and deletes only
-  inside `<own user id>/`, random UUID file names, no list policy.
-- **Weather cache tables** are locked down: RLS on with no policies, privileges revoked from
-  `anon` and `authenticated`. Only the server-side secret key can touch them. Visitor IPs are stored
-  only as an HMAC hash, and rows unused for 24 hours are dropped.
-- **The secret key** (`SUPABASE_SECRET_KEY`) is read only in `lib/supabase/admin.ts` (`server-only`:
-  the build fails if a client component imports it) and `lib/weather.ts`. It has no `NEXT_PUBLIC_`
-  prefix and was verified absent from the browser bundle and page HTML.
-- **Size limits in the database** (migration `20261224000000_note_size_limits.sql`: body at most
-  500,000 characters, tags at most 30 characters each; titles at most 255 and 20 tags per note
-  already existed). They hold even against clients that skip the app.
+## Multi-tenancy isolation
+
+Every user is a "tenant" of the same tables, so isolation is enforced **in the database**:
+
+- **`notes` has RLS on**, with separate select, insert, update and delete policies keyed to
+  `auth.uid()`. The update policy has `with check`, so a user can't hand a note to someone else.
+  `user_id` defaults to `auth.uid()`. The `anon` role has no table privileges.
+- **Storage bucket `note-images`:** PNG, JPEG, GIF and WebP only, 5 MB max, uploads and deletes only
+  inside `<own user id>/`, random UUID file names, no list policy. The bucket is **public**: anyone
+  who has an image's URL can fetch it, so the secrecy of image URLs rests on unguessable names.
+- **Weather cache tables** (`weather_cache`, `weather_ip_cache`) have RLS on with **no policies** and
+  privileges revoked from `anon` and `authenticated`; only the server-side secret key can touch them.
+- **The secret key bypasses RLS**, so it is confined to `lib/supabase/admin.ts` (`server-only`: the
+  build fails if a client component imports it) and `lib/weather.ts`, and is never used to act on
+  behalf of a user.
+- **The app adds a second layer:** note saves and deletes go through Server Actions that call
+  `getUser()` first, and the table's own constraints (title length, tag count, and the pending size
+  limits) apply even to clients that skip the app.
 
 **Isolation test (2026-12-24), run against the real Supabase project.** Two throwaway users were
-created and deleted afterwards. As user B, with B's own login: listing, fetching by id, filtering
-by `user_id`, title search and counts showed only B's data; updating, deleting, inserting-as,
+created and then deleted. As user B, using B's own login: listing, fetching by id, filtering by
+`user_id`, title search and counts showed only B's data. Updating, deleting, inserting-as,
 re-assigning and upserting over A's notes all failed or changed 0 rows, both through the Supabase
-client and raw REST calls (including a match-everything `DELETE`, which removed only B's own note);
-the weather tables and the admin users endpoint returned 403; B could upload only into B's own
+client and through raw REST calls, including a match-everything `DELETE`, which removed only B's own
+note. The weather tables and the admin users endpoint returned 403. B could upload only into B's own
 folder (a `../` traversal, an HTML file and a file over 5 MB were all rejected), could not delete A's
-image and could not list A's folder. **28 of 31 checks passed.** The 3 that failed were the
-test's own read-backs using the secret-key client (it appears to lack read access to `notes`, which
-this project never granted; the error was not printed, so that cause is an assumption). So "A's data
-was untouched afterwards" rests on the 0-rows-affected responses, not on a direct read.
+image, and could not list A's folder. **28 of 31 checks passed.** The 3 that failed were the test's
+own read-backs using the secret-key client, which appears to lack read access to `notes` (the error
+was not printed, so that cause is an assumption). So "A's data was untouched afterwards" rests on the
+0-rows-affected responses, not on a direct read.
 
-### Input validation
-Server-side checks use Zod schemas in `lib/validation.ts`. The client is never trusted: a Server
+## Input validation
+
+Server-side checks use Zod schemas in `lib/validation.ts`. **The client is never trusted:** a Server
 Action is a public endpoint, so `maxLength` and `required` only help honest users.
 
-| Input | Server check |
-|---|---|
-| Log-in, sign-up, reset email and password | Zod: trimmed valid email (max 254); passwords as above |
-| Note save (`saveNote`, `app/notes/actions.ts`) | UUID id, title max 255, body max 500,000, boolean `pinned`, at most 20 tags of 1 to 30 characters (lower-cased, de-duplicated), ISO date or null; unknown fields dropped. Then database constraints and RLS |
-| Note delete | UUID, then RLS |
-| `?code`, `?next` on `/auth/callback` | Zod, as above |
-| `?error` on `/login` | Zod enum (`oauth`, `link`); anything else ignored, and it only selects a fixed message |
-| `x-forwarded-for` (weather) | `net.isIP`, public ranges only, read from the right (`TRUSTED_PROXY_HOPS`) |
-| Image upload | Client: Zod type and size, plus a file-signature check. Server: the bucket's type, size and folder rules |
-| Search box, tag filter | Not sent anywhere: filtering happens in the browser |
+| Input | Client check | Server check |
+|---|---|---|
+| Log-in, sign-up, reset email and password | `type=email`, `required`, `minLength` | Zod: trimmed valid email (max 254); passwords as above |
+| Note save (`saveNote`, `app/notes/actions.ts`) | title `maxLength`, tags normalised and capped | UUID id, title max 255, body max 500,000, boolean `pinned`, at most 20 tags of 1 to 30 characters (lower-cased, de-duplicated), ISO date or null; unknown fields dropped. Then database constraints and RLS |
+| Note delete (`deleteNote`) | none | Zod UUID, then RLS |
+| `?code`, `?next` on `/auth/callback` | n/a | Zod: URL-safe code; `next` allowlist |
+| `?error` on `/login` | n/a | Zod enum (`oauth`, `link`); anything else is ignored, and it only picks a fixed message |
+| `x-forwarded-for` (weather, rate limits) | n/a | `net.isIP`, public ranges only, read from the right (`TRUSTED_PROXY_HOPS`) |
+| Image upload | Zod type and size, plus a file-signature check | The bucket's type, size and folder rules (no Zod: the browser uploads straight to Storage) |
+| Search box, tag filter | none | Not sent anywhere: filtering happens in the browser |
 
-Limits of this: the note **body** is checked only for length (it is HTML; see XSS below); notes are
-created with an empty insert straight from the browser, so there is no input to validate there.
+**Limits of this.** The note **body** is checked only for length (it is HTML; see
+[XSS](#other-controls-xss-headers-dependencies)). Creating a note is an empty insert straight from
+the browser, so there is no input to validate. Calls made directly to Supabase with a user's own token
+skip Zod and are limited only by the database constraints and RLS.
 
-### XSS and content
-- Note HTML is rendered only through Tiptap, which re-parses it against a schema (unknown tags and
-  attributes are dropped). No `dangerouslySetInnerHTML` is used on user content. The single use,
-  in `app/layout.tsx`, injects a fixed theme-switching string.
-- Tiptap's link extension rejects `javascript:` URLs; `data:` images are disabled.
-- There is no HTML sanitiser (DOMPurify). It isn't needed while the above holds, **but** if note
-  HTML is ever rendered anywhere else (sharing, email, server-rendered preview), add one first.
+## Rate limiting
 
-### Headers
-Sent on every response (`next.config.ts`), checked on a local production build:
-- `Content-Security-Policy`: `default-src 'self'`; scripts, styles, images and connections limited to
-  this site, the Supabase project and `cdn.weatherapi.com`; `object-src 'none'`, `base-uri 'self'`,
-  `frame-ancestors 'none'`. Tested: an injected external script, fetch, image, iframe and `<base>`
-  were all blocked, and the log-in form worked with no violations.
-- `Strict-Transport-Security: max-age=31536000` (production builds only), `X-Frame-Options: DENY`,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a
-  `Permissions-Policy` turning off camera, microphone, geolocation, payment and USB.
-
-**Honest limits.** The CSP allows `'unsafe-inline'` scripts and styles. Next.js's own bootstrap
-scripts and the theme script are inline, and the nonce approach would force every page to render
-dynamically and doesn't work with Partial Prerendering (Cache Components), which this app uses. So
-it blocks outside scripts and exfiltration to other hosts, but **would not stop an injected inline
-script**; that is covered by the XSS controls above, not by the CSP. `form-action` is left out on
-purpose: Chrome applies it to redirects and it would break the GitHub sign-in redirect chain.
-
-### Rate limiting
 `lib/rate-limit.ts`, sliding windows, called from the server actions and the weather lookup (never
 from `proxy.ts`, so static assets are unlimited):
 
@@ -140,31 +148,179 @@ from `proxy.ts`, so static assets are unlimited):
 | Log in | 10 per 5 min per IP and 5 per 5 min per email |
 | Sign up | 5 per hour per IP and 3 per hour per email |
 | Password reset | 5 per hour per IP and 3 per hour per email |
-| Weather (calls that reach WeatherAPI only; cache hits are free) | 10 per hour per visitor, 300 per hour overall |
+| Weather (only calls that reach WeatherAPI; cache hits are free) | 10 per hour per visitor, 300 per hour overall |
 
 IPs and emails are HMAC-hashed before being used as keys. With `UPSTASH_REDIS_REST_URL` and
 `UPSTASH_REDIS_REST_TOKEN` set, counts are shared across servers; without them it uses per-process
 memory, which on a serverless host means each instance counts alone (weak). If Upstash is
 unreachable, requests are **allowed** and the error logged, so an outage can't lock everyone out.
+Supabase also applies its own auth rate limits (not reviewed).
+
 Tested: the log-in per-email and per-IP limits, live, in memory. **Not tested:** the Upstash path
-(no credentials yet) and the weather limit.
+(no credentials yet) and the weather limit. **Not limited:** GitHub sign-in, note saves, image uploads.
 
-### Logging and error messages
-- No log statement prints request bodies, form data, note content, emails, tokens or IPs, and
-  there is no request-logging middleware.
+## Secret handling
+
+| Secret | Where it lives | Used by |
+|---|---|---|
+| `SUPABASE_SECRET_KEY` (bypasses RLS) | `.env.local`, host environment | `lib/supabase/admin.ts`, `lib/weather.ts` only |
+| `WEATHER_API_KEY` | `.env.local`, host environment | `lib/weather.ts` only |
+| `UPSTASH_REDIS_REST_TOKEN` | host environment (not created yet) | `lib/rate-limit.ts` only |
+| Supabase URL and publishable key | `NEXT_PUBLIC_*`, public by design | browser and server; safe because RLS protects data |
+| GitHub OAuth client secret | Supabase dashboard only | Supabase |
+
+- **No secrets in git.** All history was searched for the Supabase publishable and secret keys, the
+  weather key, the project address and the owner's email: none present. `.env.local` is ignored
+  (`.env*`, with `.env.example` allowed, placeholders only), as is `.claude/`. Every commit is scanned
+  again before pushing, because the repository is public.
+- The secret key was verified absent from the browser bundle and page HTML. `NEXT_PUBLIC_` is never
+  used on a secret.
+- **Known exposure:** the weather API key was pasted into a chat session during development. It is
+  not in the repo, but rotating it is a cheap precaution (on the to-do list).
+- Rules: real keys only in `.env.local` locally and the host's environment settings in production;
+  never in code, commits, issues or chat. To rotate, see [Incident response](#incident-response).
+
+## Logging
+
+- No log statement prints request bodies, form data, note content, emails, passwords, tokens or IP
+  addresses, and there is no request-logging middleware.
 - Errors are logged with `logError()` (`lib/log.ts`): a context label plus the error's code, status
-  or class name, never a library message (which can name tables, constraints or policies).
-- Users never see a Supabase/Postgres message. Known cases map to fixed sentences; everything else
-  gets a generic one. `firstError()` passes on only validation messages we wrote, never Zod's
-  built-in text, which would describe our schemas.
+  or class name, **never** a library message (which can name tables, constraints or policies).
+- Users never see a Supabase or Postgres message. Known cases map to fixed sentences; everything else
+  gets a generic one. `firstError()` passes on only validation messages written for this app, never
+  Zod's built-in text, which would describe the schemas.
 - Configuration problems (missing `SITE_URL`, missing weather key) are logged server-side only.
+- **Outside the app's control:** the hosting platform's own request logs (these normally include IP
+  addresses and URLs) and Supabase's logs. Retention there depends on the providers and plans chosen.
+- There is **no audit trail** of sign-ins, password changes or deletions in the app (see Deferred).
 
-### Secrets and dependencies
-- **No secrets in git.** All history was searched for the Supabase publishable and secret keys,
-  the weather key, the project address and the owner's email: none present. `.env.local` is ignored
-  (`.env*`, with `.env.example` allowed, placeholders only), as is `.claude/`. Scanned again before
-  every commit.
-- `npm audit`: 0 known vulnerabilities. No package runs install scripts, none is deprecated.
+## Encryption
+
+**In transit**
+- Browser to app: HTTPS is provided by the host (none chosen yet). Production builds send
+  `Strict-Transport-Security: max-age=31536000`, which browsers honour only over https. Not
+  verifiable until deployed.
+- App and browser to Supabase: `https://` and `wss://` (the Supabase URL is https; the CSP's
+  `connect-src` allows only that origin).
+- Outbound calls from the server: `https://api.weatherapi.com`, `https://api.ipify.org` (local
+  development only) and Upstash's HTTPS REST endpoint.
+- Cookies: no `Secure` flag by default (see Authentication).
+
+**At rest**
+- Database and file storage encryption at rest is **provided by Supabase** and its infrastructure
+  provider, per Supabase's own documentation. This project did not configure it and has not verified it.
+- Passwords are stored only as hashes. Visitor IPs are stored only as HMAC-SHA-256 hashes
+  (`weather_ip_cache`, rows deleted after 24 hours) and are hashed again in rate-limit keys.
+- **Not encrypted by the app:** note titles, bodies, tags and images are stored as plain text and
+  plain files, readable by anyone with database or dashboard access. There is no end-to-end or
+  client-side encryption, and no field-level encryption.
+- Backups are managed by Supabase and depend on the plan (not reviewed).
+
+## Privacy and data deletion
+
+This describes what the software does today. **It is not a legal privacy policy.** Before inviting
+other people to use a deployed copy (especially in the EU, UK or California), publish a real one that
+names who runs the service, a contact address, and the lawful basis and retention periods.
+
+**What is collected, where, and why**
+
+| Data | Where it is stored | Purpose | Retention |
+|---|---|---|---|
+| Email, password hash, GitHub id and profile details if used | Supabase Auth | Sign-in | Until the account is deleted |
+| Notes (title, body, tags, pinned, timestamps) | Supabase Postgres | The product | Until permanently deleted (trash is **never** emptied automatically) |
+| Uploaded images | Supabase Storage, `note-images/<user id>/` | Images in notes | Until the note is permanently deleted, or manually removed |
+| Session cookies | The user's browser | Staying signed in | Up to 400 days or until sign-out |
+| Theme choice | Browser `localStorage` | Light or dark mode | Until cleared |
+| Approximate location, derived from the visitor's IP | Hashed IP and city row in Supabase | Weather widget cache | IP rows deleted after 24 hours (cleanup runs when new rows are written); city rows are not personal |
+| Hashed IPs and emails as rate-limit keys | Process memory or Upstash | Abuse prevention | Expire with the rate-limit window (at most one hour) |
+| Server logs | The host (error codes only from the app) | Debugging | Set by the host |
+
+**Shared with third parties:** Supabase (processor for all account and note data); **WeatherAPI.com
+receives the visitor's full IP address** to find their location; GitHub (if used to sign in);
+Upstash (only hashed keys); the hosting provider (all traffic). On localhost only, ipify is asked
+for this machine's own public IP. There are no analytics, advertising or tracking scripts, and no
+third-party scripts are allowed by the CSP.
+
+**Deleting data today**
+1. **A single note.** Move it to Trash, then "Delete forever". The row is removed, and the new code
+   also deletes its uploaded images. That cleanup is type-checked but **not yet exercised in a
+   browser**, and images removed while editing a note that stays are left behind.
+2. **A whole account.** There is **no self-service account deletion**. The service owner does it:
+   in the Supabase dashboard, delete the user under Authentication, which cascades to their notes
+   (`on delete cascade`). Then delete the folder `note-images/<user id>/` in Storage by hand,
+   because storage files are **not** removed by that cascade. Deleted data may persist in Supabase
+   backups until they roll over.
+3. **Weather and rate-limit data** need no action: they are hashed, not tied to an account, and expire.
+4. **Export:** users can download any note as Markdown or print it.
+
+Building a self-service "delete my account" flow is deferred, partly because it needs the secret key
+(see Deferred), which the project rules currently forbid using on behalf of a user.
+
+## Incident response
+
+Minimal, because this is a small project, but written down so nobody improvises under stress.
+
+**What counts as an incident:** a suspected leaked key, someone reading or changing another user's
+data, a vulnerability report that is exploitable, unexplained auth or database activity, or the
+Supabase project or GitHub account being compromised.
+
+**First hour**
+1. **Contain.** If a secret may be exposed, rotate it now (table below). If data is being exposed,
+   take the app offline at the host, or disable sign-ups and sign-ins in the Supabase dashboard.
+2. **Cut off sessions** if accounts may be compromised: rotating the Supabase JWT signing key
+   invalidates existing sessions (check the dashboard's current wording and effects first), and
+   affected users can be deleted or have passwords reset.
+3. **Preserve evidence** before cleaning up: host and Supabase logs, the git history, screenshots.
+   Do not delete anything you may later need to explain.
+
+**Rotation playbook**
+
+| Secret | Rotate at | Then |
+|---|---|---|
+| `SUPABASE_SECRET_KEY` | Supabase dashboard → API keys: create a new key, revoke the old one | Update `.env.local` and the host; redeploy |
+| Supabase publishable key | Same page | Update `NEXT_PUBLIC_*` and redeploy (it is public, but rotate if tied to abuse) |
+| `WEATHER_API_KEY` | weatherapi.com account | Update `.env.local` and the host |
+| `UPSTASH_REDIS_REST_TOKEN` | Upstash console | Update the host |
+| GitHub OAuth client secret | GitHub developer settings, then the Supabase GitHub provider | Update in Supabase |
+| A key committed to git | Rotate first (history is public and copied quickly), then remove it from history if desired | Treat it as compromised permanently |
+
+**Then:** find the cause (what, when, how many users), fix and re-test it (add a test where one is
+missing), and tell affected users plainly what happened and what to do. If personal data of people in
+the EU or UK was exposed, a regulator may need to be told **within 72 hours**; other jurisdictions have
+their own rules. Finally, write a short post-mortem (timeline, cause, fix, what changes) and update
+this file.
+
+**Contact:** the repository owner, through GitHub's private vulnerability reporting once enabled. A
+monitored email address for security reports should be added before launch.
+
+## Other controls: XSS, headers, dependencies
+
+**XSS and content**
+- Note HTML is rendered only through Tiptap, which re-parses it against a schema (unknown tags and
+  attributes are dropped). No `dangerouslySetInnerHTML` is used on user content; the single use, in
+  `app/layout.tsx`, injects a fixed theme-switching string. Tiptap's link extension rejects
+  `javascript:` URLs, and `data:` images are disabled.
+- There is no HTML sanitiser (DOMPurify). It isn't needed while the above holds, **but** if note HTML
+  is ever rendered anywhere else (sharing, email, a server-rendered preview), add one first.
+- Markdown export turns HTML into text and downloads it as a file; it is never rendered in the page.
+
+**Headers** (`next.config.ts`; checked on a local production build)
+- `Content-Security-Policy`: `default-src 'self'`; scripts, styles, images and connections limited to
+  this site, the Supabase project and `cdn.weatherapi.com`; `object-src 'none'`, `base-uri 'self'`,
+  `frame-ancestors 'none'`. Tested: an injected external script, fetch, image, iframe and `<base>`
+  were blocked, and the log-in form worked with no violations.
+- `Strict-Transport-Security` (production builds only), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a
+  `Permissions-Policy` turning off camera, microphone, geolocation, payment and USB.
+- **Limit:** the CSP allows `'unsafe-inline'` scripts and styles. Next.js's bootstrap scripts and the
+  theme script are inline, and a nonce policy would force every page to render dynamically and doesn't
+  work with Partial Prerendering (Cache Components). So it blocks outside scripts and exfiltration to
+  other hosts but **would not stop an injected inline script**; the XSS controls above cover that.
+  `form-action` is omitted on purpose: Chrome applies it to redirects, which would break the GitHub
+  sign-in chain.
+
+**Dependencies**
+- `npm audit`: 0 known vulnerabilities. No package runs install scripts and none is deprecated.
   Licences are permissive apart from LGPL image binaries bundled with Next's optional `sharp` and
   MPL-2.0 `lightningcss`. `cn` (an unusual name) was checked: it is published by the shadcn
   maintainer from the shadcn-ui organisation, not a look-alike.
@@ -177,80 +333,74 @@ Tested: the log-in per-email and per-IP limits, live, in memory. **Not tested:**
 
 Nothing here is done by the code alone.
 
-- [ ] **Run the migration** `supabase/migrations/20261224000000_note_size_limits.sql` in the
-      Supabase SQL Editor (it is not confirmed applied; until then only the app, not the database,
-      enforces body and tag size).
+- [ ] **Run the migration** `supabase/migrations/20261224000000_note_size_limits.sql` in the Supabase
+      SQL Editor. It is not confirmed applied; until then only the app, not the database, enforces
+      body and tag size.
 - [ ] **Set `SITE_URL`** to the real https origin in the host's environment, and keep Supabase's
-      Redirect URLs to exact addresses (the local and production `/auth/callback`, no wildcards).
+      Redirect URLs to exact addresses (local and production `/auth/callback`, no wildcards).
 - [ ] **Create an Upstash Redis database** and set both `UPSTASH_REDIS_REST_*` variables in the host.
 - [ ] **Set `TRUSTED_PROXY_HOPS`** to the number of proxies you run in front of the app, and check
-      what your host puts in `x-forwarded-for`. Getting this wrong makes the IP limits either useless
-      or shared by everyone.
+      what your host puts in `x-forwarded-for`. Wrong values make the IP limits useless or shared by everyone.
 - [ ] **Set `WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** in the host only, and run the weather-cache
       migration there if it is a different Supabase project.
-- [ ] **Re-check headers on the real URL** (HSTS only counts over https), and open a signed-in
-      `/notes` with the browser console open to confirm there are **no CSP violations**. This page
-      has never been checked under the CSP, because testing it needs a signed-in session.
+- [ ] **Set the `Secure` flag on auth cookies in production** and confirm it in the browser.
+- [ ] **Re-check headers on the real URL**, and open a signed-in `/notes` with the console open to
+      confirm there are **no CSP violations**. That page has never been checked under the CSP.
 - [ ] **Supabase dashboard review**, none of which this audit could see: email confirmation on,
-      leaked-password protection and a stronger minimum length if your plan offers them, auth rate
-      limits, the GitHub provider's secret, backups.
-- [ ] **GitHub repo settings**: secret scanning, push protection, Dependabot alerts and updates,
+      leaked-password protection and a stronger minimum length if the plan offers them, auth rate
+      limits, session lifetime, the GitHub provider's secret, backups and their retention.
+- [ ] **GitHub repo settings:** secret scanning, push protection, Dependabot alerts and updates,
       private vulnerability reporting, and branch protection on `main`. All are currently off.
-- [ ] **Rotate the weather API key.** It was pasted into a chat session during development. It is not
-      in the repo, but a cheap precaution.
+- [ ] **Rotate the weather API key** (it was pasted into a chat session).
+- [ ] **Publish a real privacy policy** and add a monitored security contact.
 - [ ] Re-run `npm audit` and `npm outdated` before release.
 
 ## Not verified
 
 Stated plainly so they aren't mistaken for tested:
-- The Server Actions `saveNote` / `deleteNote`, image upload, and the new image cleanup were
-  type-checked and unit-tested at the schema level, but **not exercised end to end in the browser**
-  (no signed-in session was available). The earlier isolation test exercised the database and
-  storage rules directly.
-- Signed-out access with only the public key (reading, writing and mass-deleting `notes`, the
-  weather tables and storage) was **not run**; the signed-out URL redirects were.
+- The Server Actions `saveNote` and `deleteNote`, image upload, and the image cleanup were
+  type-checked and tested at the schema level, but **not exercised end to end in the browser** (no
+  signed-in session was available). The earlier isolation test exercised the database and storage
+  rules directly.
+- Signed-out access with only the public key (reading, writing and mass-deleting `notes`, the weather
+  tables and storage) was **not run**; the signed-out URL redirects were.
 - The Upstash code path and the weather rate limit have never run.
-- The error mappings for sign-up, password update and note saves have not been triggered live.
-- No deployed environment, TLS, or hosting configuration has been examined, and the other app that
-  shares this Supabase project (see below) was not reviewed.
+- The new error mappings (sign-up, password update, note saves) have not been triggered live.
+- Encryption at rest, backups and session settings rest on Supabase's documentation and defaults, not
+  on anything seen in this project's dashboard.
+- No deployed environment, TLS or hosting configuration has been examined, and the other app that
+  shares this Supabase project was not reviewed.
 
 ## Deferred (on purpose or not yet done)
 
 Ordered roughly by how much they matter.
 
 1. **Shared Supabase project.** This app and an older sibling app appear to share one project. This
-   review did not cover the other app's tables or policies, and migration 1 uses
-   `create or replace` on a shared `set_updated_at()` function. Safest fix: a separate project.
-2. **Rate limits are partial.** GitHub sign-in, note saves and image uploads have none. A signed-in
-   user can still save in a tight loop or upload up to the bucket's limits repeatedly.
-3. **No per-user storage quota.** Size is capped per file (5 MB) and per note body, but not per user.
-4. **Image cleanup is partial.** Permanently deleting a note now removes its uploaded images, but
-   images removed from a note that stays, and notes deleted by other means, leave files behind. The
-   bucket is public (unguessable UUID names, but anyone with a URL can fetch an image, and a deleted
-   note's image stays reachable until cleaned up). A private bucket with signed URLs would fix this.
-5. **Image content is not inspected server-side.** The bucket checks the declared type and size;
-   the byte-signature check runs only in the browser.
-6. **CSP is not strict** (`'unsafe-inline'`, see above). A nonce policy is possible but trades away
-   static prerendering. Next.js's experimental Subresource Integrity mode is an alternative worth
-   re-evaluating later.
-7. **HSTS has no `includeSubDomains` or preload**, in case other subdomains of your domain aren't
-   https yet. Add them deliberately once that is true.
-8. **Session cookies are readable by JavaScript.** The Supabase browser client needs this; it
-   makes any script injection more damaging. Mitigated by the XSS controls, not removed.
-9. **Passwords can change without re-entering the old one** for any signed-in session, and there
-   is no multi-factor authentication.
-10. **Image URLs in notes can point anywhere.** Under the CSP such images won't load, but the URL is
+   review did not cover the other app's tables or policies, and migration 1 uses `create or replace`
+   on a shared `set_updated_at()` function. Safest fix: a separate project.
+2. **No self-service account deletion**, and deleting a user does not remove their storage folder.
+   A proper flow needs the secret key in a server action, which the project rules currently forbid
+   (they would need a deliberate, narrow exception).
+3. **`Secure` flag on session cookies** is not set by default (see Authentication).
+4. **Rate limits are partial.** GitHub sign-in, note saves and image uploads have none.
+5. **No per-user storage quota.** Size is capped per file (5 MB) and per note body, not per user.
+6. **Image cleanup is partial.** Images removed from a note that stays, and notes deleted by other
+   means, leave files behind. The bucket is public. A private bucket with signed URLs would fix both.
+7. **Image content is not inspected server-side.** The bucket checks the declared type and size; the
+   byte-signature check runs only in the browser.
+8. **CSP is not strict** (`'unsafe-inline'`). A nonce policy trades away static prerendering. Next.js's
+   experimental Subresource Integrity mode is worth re-evaluating later.
+9. **HSTS has no `includeSubDomains` or preload**, in case other subdomains of the domain aren't https
+   yet. Add them deliberately once that is true.
+10. **Session cookies are readable by JavaScript** (needed by the Supabase browser client). Mitigated
+    by the XSS controls, not removed.
+11. **No multi-factor authentication**, no re-authentication before a password change, and no "sign out
+    everywhere".
+12. **Image URLs in notes can point anywhere.** Under the CSP such images won't load, but the URL is
     still stored. Restrict sources properly before any sharing feature.
-11. **No audit trail** of sign-ins, password changes or deletions, and no account-deletion flow.
-12. **Notes are not encrypted at rest beyond what Supabase provides**, and not end-to-end.
-13. **Major dependency upgrades** (`typescript` 7, `@types/node` 26) are postponed.
+13. **No audit trail** of sign-ins, password changes or deletions.
+14. **No encryption beyond Supabase's** (no end-to-end or field-level encryption of notes).
+15. **Automatic trash purge** is not built: trashed notes stay until deleted by hand.
+16. **Major dependency upgrades** (`typescript` 7, `@types/node` 26) are postponed.
 
-## Secrets: handling rules
-
-- Real keys live only in `.env.local` (ignored) locally and in the host's environment settings in
-  production. Never in code, commits, issues or chat.
-- `NEXT_PUBLIC_*` values are visible to every visitor: only the Supabase URL and publishable key
-  belong there. `SUPABASE_SECRET_KEY` and `WEATHER_API_KEY` stay server-side and never get that prefix.
-- If a key may have leaked, create a new one in the provider's dashboard, update `.env.local` and the
-  host, then revoke the old one.
-- Re-audit whenever authentication, database policies, uploads or sharing change.
+Re-audit whenever authentication, database policies, uploads, sharing or hosting change.
