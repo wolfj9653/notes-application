@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabasePublishableKey, supabaseUrl } from "./env";
+import { authCookieOptions, supabasePublishableKey, supabaseUrl } from "./env";
 
 // Refreshes the Supabase session cookie on every request.
 // Sends signed-out visitors away from /notes and /reset-password, and signed-in visitors away from /login and /signup.
@@ -8,6 +8,7 @@ export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
+    cookieOptions: authCookieOptions,
     cookies: {
       getAll() {
         return request.cookies.getAll();

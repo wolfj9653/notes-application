@@ -10,3 +10,11 @@ if (!url || !key) {
 
 export const supabaseUrl: string = url;
 export const supabasePublishableKey: string = key;
+
+// Options for the Supabase auth cookies, shared by the browser, server and proxy clients.
+// `secure` keeps the session cookie off plain http in production (the library's default
+// leaves it unset). Development stays unset so http://localhost keeps working on any browser.
+// The cookie must stay readable by the browser client, so it cannot be HttpOnly.
+export const authCookieOptions = {
+  secure: process.env.NODE_ENV === "production",
+};

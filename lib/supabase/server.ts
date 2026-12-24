@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { supabasePublishableKey, supabaseUrl } from "./env";
+import { authCookieOptions, supabasePublishableKey, supabaseUrl } from "./env";
 
 // Supabase client for Server Components, Server Actions and Route Handlers.
 // Reads cookies, so call it at request time (inside <Suspense> with Cache Components).
@@ -8,6 +8,7 @@ export async function createClient() {
   const cookieStore = await cookies();
 
   return createServerClient(supabaseUrl, supabasePublishableKey, {
+    cookieOptions: authCookieOptions,
     cookies: {
       getAll() {
         return cookieStore.getAll();

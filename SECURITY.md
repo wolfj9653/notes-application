@@ -80,8 +80,9 @@ limits and security headers. It is **not ready to launch publicly** until the it
   `/\evil.com`, full URLs and encoded variants all fall back to `/notes`. `code` must be 1 to 512
   URL-safe characters.
 - **Session cookies** are managed by `@supabase/ssr`: `SameSite=Lax`, `Path=/`, 400-day max age,
-  **not `HttpOnly`** (the browser client must read them) and **no `Secure` flag set by default**.
-  Setting `Secure` in production is a known open item (see Deferred). Session lifetime and
+  **not `HttpOnly`** (the browser client must read them). Production builds set the **`Secure`**
+  flag (`authCookieOptions` in `lib/supabase/env.ts`, passed to all three Supabase clients); this
+  is not yet confirmed on a deployed https URL. Session lifetime and
   refresh-token rules are Supabase dashboard settings that this review could not see.
 - **Not present:** multi-factor authentication, a "sign out everywhere" button, and re-entering the
   old password before changing it.
@@ -204,7 +205,7 @@ Tested: the log-in per-email and per-IP limits, live, in memory. **Not tested:**
   `connect-src` allows only that origin).
 - Outbound calls from the server: `https://api.weatherapi.com`, `https://api.ipify.org` (local
   development only) and Upstash's HTTPS REST endpoint.
-- Cookies: no `Secure` flag by default (see Authentication).
+- Cookies: `Secure` in production builds (see Authentication).
 
 **At rest**
 - Database and file storage encryption at rest is **provided by Supabase** and its infrastructure
@@ -343,7 +344,7 @@ Nothing here is done by the code alone.
       what your host puts in `x-forwarded-for`. Wrong values make the IP limits useless or shared by everyone.
 - [ ] **Set `WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** in the host only, and run the weather-cache
       migration there if it is a different Supabase project.
-- [ ] **Set the `Secure` flag on auth cookies in production** and confirm it in the browser.
+- [ ] **Confirm the `Secure` flag on auth cookies** in the browser on the deployed https URL (the code sets it in production builds).
 - [ ] **Re-check headers on the real URL**, and open a signed-in `/notes` with the console open to
       confirm there are **no CSP violations**. That page has never been checked under the CSP.
 - [ ] **Supabase dashboard review**, none of which this audit could see: email confirmation on,
@@ -381,26 +382,25 @@ Ordered roughly by how much they matter.
 2. **No self-service account deletion**, and deleting a user does not remove their storage folder.
    A proper flow needs the secret key in a server action, which the project rules currently forbid
    (they would need a deliberate, narrow exception).
-3. **`Secure` flag on session cookies** is not set by default (see Authentication).
-4. **Rate limits are partial.** GitHub sign-in, note saves and image uploads have none.
-5. **No per-user storage quota.** Size is capped per file (5 MB) and per note body, not per user.
-6. **Image cleanup is partial.** Images removed from a note that stays, and notes deleted by other
+3. **Rate limits are partial.** GitHub sign-in, note saves and image uploads have none.
+4. **No per-user storage quota.** Size is capped per file (5 MB) and per note body, not per user.
+5. **Image cleanup is partial.** Images removed from a note that stays, and notes deleted by other
    means, leave files behind. The bucket is public. A private bucket with signed URLs would fix both.
-7. **Image content is not inspected server-side.** The bucket checks the declared type and size; the
+6. **Image content is not inspected server-side.** The bucket checks the declared type and size; the
    byte-signature check runs only in the browser.
-8. **CSP is not strict** (`'unsafe-inline'`). A nonce policy trades away static prerendering. Next.js's
+7. **CSP is not strict** (`'unsafe-inline'`). A nonce policy trades away static prerendering. Next.js's
    experimental Subresource Integrity mode is worth re-evaluating later.
-9. **HSTS has no `includeSubDomains` or preload**, in case other subdomains of the domain aren't https
+8. **HSTS has no `includeSubDomains` or preload**, in case other subdomains of the domain aren't https
    yet. Add them deliberately once that is true.
-10. **Session cookies are readable by JavaScript** (needed by the Supabase browser client). Mitigated
+9. **Session cookies are readable by JavaScript** (needed by the Supabase browser client). Mitigated
     by the XSS controls, not removed.
-11. **No multi-factor authentication**, no re-authentication before a password change, and no "sign out
+10. **No multi-factor authentication**, no re-authentication before a password change, and no "sign out
     everywhere".
-12. **Image URLs in notes can point anywhere.** Under the CSP such images won't load, but the URL is
+11. **Image URLs in notes can point anywhere.** Under the CSP such images won't load, but the URL is
     still stored. Restrict sources properly before any sharing feature.
-13. **No audit trail** of sign-ins, password changes or deletions.
-14. **No encryption beyond Supabase's** (no end-to-end or field-level encryption of notes).
-15. **Automatic trash purge** is not built: trashed notes stay until deleted by hand.
-16. **Major dependency upgrades** (`typescript` 7, `@types/node` 26) are postponed.
+12. **No audit trail** of sign-ins, password changes or deletions.
+13. **No encryption beyond Supabase's** (no end-to-end or field-level encryption of notes).
+14. **Automatic trash purge** is not built: trashed notes stay until deleted by hand.
+15. **Major dependency upgrades** (`typescript` 7, `@types/node` 26) are postponed.
 
 Re-audit whenever authentication, database policies, uploads, sharing or hosting change.
