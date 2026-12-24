@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { signOut } from "../login/actions";
 import { NotesApp } from "./notes-app";
 import { NotesSkeleton } from "./notes-skeleton";
+import { RaccoonParade } from "./raccoon-parade";
 import { NOTE_COLUMNS } from "./note-utils";
 import { ThemeToggle } from "../theme-toggle";
 import { WeatherSkeleton, WeatherWidget } from "./weather-widget";
@@ -42,6 +43,7 @@ async function NotesContent() {
           </form>
         </div>
       </header>
+      <RaccoonParade />
       {error ? (
         <p role="alert" className="p-4 text-sm text-destructive">
           Couldn&apos;t load your notes: {error.message}

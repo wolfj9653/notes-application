@@ -77,7 +77,7 @@ export function RichTextEditor({
         link: { openOnClick: false, autolink: true },
       }),
       Image.configure({ allowBase64: false }),
-      Placeholder.configure({ placeholder: "Start writing…" }),
+      Placeholder.configure({ placeholder: "Start writing here…" }),
     ],
     content: initialHtml,
     editable,
