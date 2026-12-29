@@ -12,9 +12,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Social previews need absolute image URLs, so relative ones below resolve against this.
+// SITE_URL is the live address (set in Vercel); locally it falls back to the dev server.
+const siteUrl = (() => {
+  try {
+    return new URL(process.env.SITE_URL?.trim() || "http://localhost:3001");
+  } catch {
+    return new URL("http://localhost:3001");
+  }
+})();
+
 export const metadata: Metadata = {
-  title: "Notes",
-  description: "A simple note-taking app",
+  metadataBase: siteUrl,
+  title: "Notes App: Notes that follow you",
+  description: "A simple notes app with login, weather, and a clean design.",
+  openGraph: {
+    title: "Notes App",
+    description: "Notes that follow you",
+    images: ["/og-image.png"],
+  },
 };
 
 // Applies the saved theme before first paint to avoid a light/dark flash.
