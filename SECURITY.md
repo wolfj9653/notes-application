@@ -12,7 +12,7 @@ reassuring. Where something was **not** tested, it says so.
   for signed-out visitors, the `/auth/callback` hardening and the CSP on the log-in page (see
   [Live check](#live-check-2026-12-24)). The owner then reported, and this review did not observe,
   that GitHub sign-in works and that the console is clean on `/notes` after sign-up. Upstash is not
-  set up yet, so rate limits still run per instance.
+  set up yet, so rate limits ran per instance at that time; Upstash was added on 2026-12-29.
 - **Not legal advice.** The privacy section describes what the software does; it is not a legal
   privacy policy (see [Privacy](#privacy-and-data-deletion)).
 
@@ -344,7 +344,11 @@ Nothing here is done by the code alone.
 - [x] **Set `SITE_URL`** to the real https origin in the host's environment, and keep Supabase's
       Redirect URLs to exact addresses (local and production `/auth/callback`, no wildcards).
       Done 2026-12-24. See "First-deploy findings" for what went wrong first.
-- [ ] **Create an Upstash Redis database** and set both `UPSTASH_REDIS_REST_*` variables in the host.
+- [x] **Upstash Redis** created and both `UPSTASH_REDIS_REST_*` variables set in Vercel Production on
+      2026-12-29. Verified: after five wrong log-ins for a made-up email the sixth was refused, and the
+      database then held two keys, both hashed (`...login:id:<hash>` and `...login:ip:<hash>`), no raw email or IP.
+      **The REST token was pasted into a chat session**, so reset it in the Upstash console and update
+      the Vercel variable (the checklist's rotation item covers it).
 - [ ] **`TRUSTED_PROXY_HOPS`** is set to 1 in Vercel, but what Vercel puts in `x-forwarded-for` has
       **not** been checked. Verify it before trusting the IP limits.
 - [x] **`WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** are set in Vercel (the weather key for Production and Preview,
@@ -416,7 +420,8 @@ Stated plainly so they aren't mistaken for tested:
   rules directly.
 - Signed-out access with only the public key (reading, writing and mass-deleting `notes`, the weather
   tables and storage) was **not run**; the signed-out URL redirects were.
-- The Upstash code path and the weather rate limit have never run.
+- The Upstash code path has run once for the log-in limit (see Before going live). The sign-up, password-reset
+  and weather limits have not been triggered on the live site.
 - The new error mappings (sign-up, password update, note saves) have not been triggered live.
 - Encryption at rest, backups and session settings rest on Supabase's documentation and defaults, not
   on anything seen in this project's dashboard.
