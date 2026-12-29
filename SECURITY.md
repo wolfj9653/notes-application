@@ -347,8 +347,9 @@ Nothing here is done by the code alone.
 - [x] **Upstash Redis** created and both `UPSTASH_REDIS_REST_*` variables set in Vercel Production on
       2026-12-29. Verified: after five wrong log-ins for a made-up email the sixth was refused, and the
       database then held two keys, both hashed (`...login:id:<hash>` and `...login:ip:<hash>`), no raw email or IP.
-      **The REST token was pasted into a chat session**, so reset it in the Upstash console and update
-      the Vercel variable (the checklist's rotation item covers it).
+      The REST token was pasted into a chat session, so it was **reset in Upstash and replaced in Vercel on
+      2026-12-29**; the old token is refused (401) and the new one works in production (new hashed keys appeared
+      after test log-ins).
 - [ ] **`TRUSTED_PROXY_HOPS`** is set to 1 in Vercel, but what Vercel puts in `x-forwarded-for` has
       **not** been checked. Verify it before trusting the IP limits.
 - [x] **`WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** are set in Vercel (the weather key for Production and Preview,
