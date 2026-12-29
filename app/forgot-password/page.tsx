@@ -1,8 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "../site-footer";
 import { ForgotForm } from "./forgot-form";
+
+export const metadata: Metadata = {
+  title: "Reset your password",
+  description: "Request a link to choose a new Notes App password.",
+  robots: { index: false },
+};
 
 export default function ForgotPasswordPage() {
   return (
+    <>
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
       <div>
         <h1 className="text-2xl font-semibold">Reset your password</h1>
@@ -17,5 +26,7 @@ export default function ForgotPasswordPage() {
         </Link>
       </p>
     </main>
+    <SiteFooter />
+    </>
   );
 }

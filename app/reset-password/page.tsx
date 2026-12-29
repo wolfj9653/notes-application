@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { ResetForm } from "./reset-form";
+
+export const metadata: Metadata = {
+  title: "Choose a new password",
+  robots: { index: false },
+};
 
 // Reached from the emailed link via /auth/callback, which signs the user in first.
 export default function ResetPasswordPage() {

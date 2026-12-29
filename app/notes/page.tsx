@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -10,6 +11,11 @@ import { RaccoonParade } from "./raccoon-parade";
 import { NOTE_COLUMNS } from "./note-utils";
 import { ThemeToggle } from "../theme-toggle";
 import { WeatherSkeleton, WeatherWidget } from "./weather-widget";
+
+export const metadata: Metadata = {
+  title: "Your notes",
+  robots: { index: false, follow: false },
+};
 
 // Reads the session cookie, so it must render at request time inside <Suspense>.
 async function NotesContent() {

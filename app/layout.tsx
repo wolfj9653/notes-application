@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,19 +13,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Social previews need absolute image URLs, so relative ones below resolve against this.
-// SITE_URL is the live address (set in Vercel); locally it falls back to the dev server.
-const siteUrl = (() => {
-  try {
-    return new URL(process.env.SITE_URL?.trim() || "http://localhost:3001");
-  } catch {
-    return new URL("http://localhost:3001");
-  }
-})();
-
 export const metadata: Metadata = {
-  metadataBase: siteUrl,
-  title: "Notes App: Notes that follow you",
+  // Social previews need absolute image URLs, so relative ones below resolve against this.
+  metadataBase: siteUrl(),
+  // Pages that set their own title become "<title> | Notes App".
+  title: { default: "Notes App: Notes that follow you", template: "%s | Notes App" },
   description: "A simple notes app with login, weather, and a clean design.",
   openGraph: {
     title: "Notes App",

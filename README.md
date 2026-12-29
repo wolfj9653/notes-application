@@ -135,6 +135,7 @@ This is optional but strongly recommended. Without it, rate limiting falls back 
 | `UPSTASH_REDIS_REST_TOKEN` | Step 2. Mark it **Sensitive** |
 | `SITE_URL` | `https://<project-name>.vercel.app` (no trailing slash, no path) |
 | `TRUSTED_PROXY_HOPS` | Optional, default `1`. See below |
+| `SUPPORT_EMAIL` | Optional. A public address shown on `/contact`. Without it the page points to GitHub issues |
 
 Never paste these values into a chat, an issue or a commit. The two `NEXT_PUBLIC_` values are public by design; the others are not, and must never get a `NEXT_PUBLIC_` prefix.
 
@@ -187,6 +188,14 @@ npm start
 ```
 
 Set the same environment variables, serve the app over **HTTPS** (put it behind a reverse proxy or your host's TLS; the security headers and secure cookies assume it), and set `TRUSTED_PROXY_HOPS` to match your proxy chain. The app does not need a database of its own: all data lives in Supabase.
+
+### When something breaks
+
+- **App logs:** Vercel → your project → **Logs** (or `npx vercel logs --deployment <url>`). The app logs only error codes, never request bodies, emails or note text, so a log line names the failing area, for example `SITE_URL is not set`.
+- **Database and sign-in logs:** Supabase dashboard → **Logs** (Auth, API and Postgres each have their own view). Auth problems usually show up there first.
+- **Roll back a bad deploy:** Vercel → **Deployments**, open the last good one, then **⋯ → Promote to Production** (or run `npx vercel rollback`). It takes seconds. Rolling back does **not** undo a database migration, because migrations only move forward; write a new migration to change the schema back.
+- **Monitoring:** there is no error-monitoring service installed. [Sentry](https://sentry.io) is a good optional addition; if you add it, turn off sending request bodies and personal data so notes never leave the app.
+- **Secrets leaked or lost:** follow the rotation playbook in [SECURITY.md](SECURITY.md#incident-response).
 
 ### Updating
 

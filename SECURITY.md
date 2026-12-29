@@ -361,7 +361,11 @@ Nothing here is done by the code alone.
 - [ ] **GitHub repo settings:** secret scanning, push protection, Dependabot alerts and updates,
       private vulnerability reporting, and branch protection on `main`. All are currently off.
 - [ ] **Rotate the weather API key** (it was pasted into a chat session).
-- [ ] **Publish a real privacy policy** and add a monitored security contact.
+- [x] **Privacy, Terms and Contact pages are published** (`/privacy`, `/terms`, `/contact`, linked from the
+      signed-out pages). They are plain-language descriptions written from this document, **not
+      lawyer-reviewed**, and name no legal entity. The security contact is GitHub's private vulnerability
+      report, which only works once you switch it on (see the GitHub settings item below). Set
+      `SUPPORT_EMAIL` in the host to add a public email address.
 - [ ] Re-run `npm audit` and `npm outdated` before release.
 
 ## Live check (2026-12-24)

@@ -1,11 +1,19 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "../site-footer";
 import { AuthNotice } from "./auth-notice";
 import { GitHubButton, OrDivider } from "./github-button";
 import { LoginForm } from "./login-form";
 
+export const metadata: Metadata = {
+  title: "Log in",
+  description: "Log in to Notes App to read and write your notes from any device.",
+};
+
 export default function LoginPage() {
   return (
+    <>
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
       <div>
         <h1 className="text-2xl font-semibold">Log in to Notes</h1>
@@ -31,5 +39,7 @@ export default function LoginPage() {
         </p>
       </div>
     </main>
+    <SiteFooter />
+    </>
   );
 }
