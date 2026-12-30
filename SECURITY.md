@@ -389,7 +389,7 @@ Nothing here is done by the code alone.
       **not** been checked. Verify it before trusting the IP limits.
 - [x] **`WEATHER_API_KEY` and `SUPABASE_SECRET_KEY`** are set in Vercel (the weather key for Production and Preview,
       the secret key for Production only, as a sensitive variable). Whether the weather-cache migration has been run on this project is not confirmed.
-- [ ] **Confirm the `Secure` flag on auth cookies** in the browser on the deployed https URL (the code sets it in production builds).
+- [x] **Confirm the `Secure` flag on auth cookies** in the browser on the deployed https URL (the code sets it in production builds). Done 2026-12-30: the owner checked DevTools → Application → Cookies on the live site and the `sb-` cookie shows Secure (owner-reported, not observed by me).
 - [x] **Re-check headers on the real URL** (done 2026-12-24, see Live check).
 - [x] **Signed-in `/notes` on the live site, console open, no CSP violations.** Reported clean by the
       owner on 2026-12-24 after sign-up; this review did not see it. Worth one more look after any CSP change.
