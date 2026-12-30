@@ -124,6 +124,33 @@ own read-backs using the secret-key client, which appears to lack read access to
 was not printed, so that cause is an assumption). So "A's data was untouched afterwards" rests on the
 0-rows-affected responses, not on a direct read.
 
+**Isolation test, second run (2026-12-30), through the public REST API of the same Supabase project that
+production uses.** Two new throwaway users, created with the admin API and deleted afterwards. **27 of 27
+checks passed**, and this time A's data was read back with A's own login: after every attack A still
+had exactly its two untouched notes.
+- *As user B:* listing returned only B's note. Reading A's note by id or by `user_id` returned nothing.
+  Updating or deleting A's note changed 0 rows. Inserting a note owned by A, or moving B's own note into
+  A's account, was refused (403). B's insert with no user id was owned by B. The admin users API was
+  refused (403).
+- *Storage:* B could not upload into A's folder, could not delete A's image, could not list A's folder,
+  and an HTML upload was refused. A and B could each upload into their own folder.
+- *Signed out (public key only):* reading, inserting, updating and deleting notes were all refused (401,
+  and A's notes were unchanged). `weather_cache` and `weather_ip_cache` were refused for signed-out
+  visitors (401) and for a signed-in user (403), and a signed-out write was refused. Every operation
+  targeted one specific test note; nothing was a bulk delete.
+- *Not covered:* this exercised the database and storage rules, not the app's own pages, and the two users
+  were created with the admin key rather than the sign-up form.
+- *Finding, now fixed:* the test's attempt to delete its own uploaded images **did not remove them**: the
+  API answered "success" with an empty list. Cause: the bucket had an owner-delete policy but no owner
+  `select` policy, and a row you cannot see cannot be deleted. The app's "delete forever" image cleanup
+  used the same call, so it was leaving images behind. Fixed by migration
+  `20261230000000_note_images_owner_select.sql` (owner can see their own folder only), applied by the
+  owner in the SQL Editor. Re-test the same day: the app's bulk delete and the single delete both removed
+  the file, and the full isolation test again passed 27 of 27 (B still could not list A's folder or delete
+  A's image). Two leftover test files and one leftover test user from my own failed script runs were
+  deleted by hand with the admin key; Storage and Auth then held only the real account.
+  Image URLs are also public by design: anyone holding a URL can view the image.
+
 ## Input validation
 
 Server-side checks use Zod schemas in `lib/validation.ts`. **The client is never trusted:** a Server
@@ -437,8 +464,8 @@ Stated plainly so they aren't mistaken for tested:
   cleanup were not named in the report. That test also exposed a real bug (an uncaught Server Action
   error left the page on "Saving…" with nothing saved after a deploy), now fixed in `notes-app.tsx`. The
   earlier isolation test exercised the database and storage rules directly.
-- Signed-out access with only the public key (reading, writing and mass-deleting `notes`, the weather
-  tables and storage) was **not run**; the signed-out URL redirects were.
+- Signed-out access with only the public key was run on 2026-12-30 (see the second isolation test), with
+  single-row operations only; a bulk delete as the public key was deliberately not attempted.
 - The Upstash code path has run once for the log-in limit (see Before going live). The sign-up, password-reset
   and weather limits have not been triggered on the live site.
 - The new error mappings (sign-up, password update, note saves) have not been triggered live.
@@ -480,5 +507,9 @@ Ordered roughly by how much they matter.
 13. **No encryption beyond Supabase's** (no end-to-end or field-level encryption of notes).
 14. **Automatic trash purge** is not built: trashed notes stay until deleted by hand.
 15. **Major dependency upgrades** (`typescript` 7, `@types/node` 26) are postponed.
+16. **Images of notes deleted before 2026-12-30 may still be in Storage.** Owner image deletion was broken
+    until the migration above (fixed and re-tested 2026-12-30), so "delete forever" before then left the
+    note's images behind, still reachable by their public URL. Nothing removes them automatically. The
+    real account's folder can be listed and cleaned by hand.
 
 Re-audit whenever authentication, database policies, uploads, sharing or hosting change.
