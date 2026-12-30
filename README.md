@@ -16,11 +16,14 @@ A simple, single-page note-taking app. Sign up, write rich-text notes, and find 
 ## Tech stack
 
 - [Next.js](https://nextjs.org) 16 (App Router, Cache Components) with React 19 and TypeScript
-- [Tailwind CSS](https://tailwindcss.com) 4
+- [Tailwind CSS](https://tailwindcss.com) 4 and [shadcn/ui](https://ui.shadcn.com) components
 - [Supabase](https://supabase.com): Postgres, Auth, Row Level Security and Storage (via `@supabase/supabase-js` and `@supabase/ssr`)
 - [Tiptap](https://tiptap.dev) 3 for the rich-text editor
 - [WeatherAPI.com](https://www.weatherapi.com/) for current weather
 - [Turndown](https://github.com/mixmark-io/turndown) for Markdown export
+- [Zod](https://zod.dev) for server-side input validation
+- [Upstash Redis](https://upstash.com) for rate limiting (optional locally)
+- [Vercel](https://vercel.com) for hosting
 
 ## Getting started
 
@@ -52,7 +55,7 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
 
 The weather widget is optional. To enable it, get a free key at [weatherapi.com](https://www.weatherapi.com/) and add it as `WEATHER_API_KEY=your-key` (no `NEXT_PUBLIC_` prefix, so it stays on the server). Without it the header shows "Weather unavailable".
 
-Set `SITE_URL` (for example `http://localhost:3001`) to the address the app is served from. It is used in confirmation, password-reset and GitHub sign-in links, and is required in production. Behind a proxy, optionally set `TRUSTED_PROXY_HOPS` (default 1). Log-in, sign-up, password reset and weather lookups are rate limited: in memory locally, or with Upstash Redis if you set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (recommended in production). See [SECURITY.md](SECURITY.md) for the security notes.
+Set `SITE_URL` (for example `http://localhost:3000`) to the address the app is served from. It is used in confirmation, password-reset and GitHub sign-in links, and is required in production. Behind a proxy, optionally set `TRUSTED_PROXY_HOPS` (default 1). Log-in, sign-up, password reset and weather lookups are rate limited: in memory locally, or with Upstash Redis if you set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (recommended in production). See [SECURITY.md](SECURITY.md) for the security notes.
 
 To cache the weather, also add your Supabase **secret key** (Project Settings → API Keys) as `SUPABASE_SECRET_KEY=your-key`. This one is powerful: it bypasses Row Level Security, so keep it server-side only. It is read only by `lib/supabase/admin.ts`, never prefix it with `NEXT_PUBLIC_`, and never commit it. Without it the weather still works, just uncached.
 

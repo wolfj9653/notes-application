@@ -58,22 +58,24 @@ These follow the sibling project in the parent folder, which already uses Supaba
 
 ## Git
 
-- This folder is its own git repo (initialised by `create-next-app`); nothing is committed yet.
+- This folder is its own git repo; `main` is pushed to the public GitHub repo `wolfj9653/notes-application`. Vercel redeploys the live site from every push to `main`, so a push is a release. Commits use short descriptive messages and end with the `Co-Authored-By` line.
 - Remotes use SSH (`git@github.com:...`), not HTTPS.
 - `.env*` files (except `.env.example`) are gitignored — never commit secrets.
 
 ## Open decisions (update this file as they're settled)
 
 - Supabase project URL/keys and whether to use a local Supabase (CLI) or hosted project
-- Migrations to apply in the Supabase SQL Editor (in order): `20261222000000_create_notes.sql`, `20261222000100_notes_tags_trash_images.sql`. Both are safe to re-run. New tables also need an explicit `grant ... to authenticated` (this project does not auto-expose tables to the API).
+- Migrations to apply in the Supabase SQL Editor (in order): `20261222000000_create_notes.sql`, `20261222000100_notes_tags_trash_images.sql`, `20261222000200_weather_cache.sql` (optional) and `20261224000000_note_size_limits.sql`. All are safe to re-run. Migrations are not applied by deploys. New tables also need an explicit `grant ... to authenticated` (this project does not auto-expose tables to the API).
 - Weather: `lib/weather.ts` (server-only, `import "server-only"`) calls WeatherAPI.com using `WEATHER_API_KEY` from `.env.local`; `app/notes/weather-widget.tsx` renders it in the notes header inside `<Suspense>`. Location comes from the visitor IP (`x-forwarded-for`), falling back to `auto:ip` on localhost. The key must never get a `NEXT_PUBLIC_` prefix. The free plan requires the visible "WeatherAPI.com" link.
 - Weather cache: `lib/weather.ts` caches in two locked-down tables (`weather_cache`: one row per city, `weather_ip_cache`: HMAC-hashed visitor IP -> city, never raw IPs), both with a 1-hour TTL (`WEATHER_CACHE_TTL_SECONDS` overrides, for testing). Hit = no API call; expired = one API call; API down = serves the stale row. Without `SUPABASE_SECRET_KEY` it falls back to uncached API calls. Migration: `20261222000200_weather_cache.sql`.
 - GitHub OAuth: `signInWithGitHub` in `app/login/actions.ts` + `app/login/github-button.tsx`; returns through `/auth/callback`. The GitHub provider (client ID/secret) is configured only in the Supabase dashboard, never in this repo.
-- Supabase dashboard settings the app relies on: Authentication → URL Configuration must list `http://localhost:3001/auth/callback` (and the production URL later) as a redirect URL, so confirmation and reset-password emails can sign users in.
+- Supabase dashboard settings the app relies on: Authentication → URL Configuration must list `http://localhost:3001/auth/callback` and `https://notes-application-theta-lovat.vercel.app/auth/callback` as redirect URLs, with the Site URL set to the live address, so confirmation and reset-password emails can sign users in.
 - Security: `SECURITY.md` holds the reporting policy and the latest audit (open findings, pre-launch checklist). Re-audit and update it when auth, database policies, uploads or sharing change.
 - `SITE_URL` (env) is the origin used for emailed and GitHub sign-in links (`siteOrigin()` in `app/login/actions.ts`); required in production, must match a Supabase Redirect URL. `TRUSTED_PROXY_HOPS` (default 1) sets which `x-forwarded-for` entry counts as the visitor IP (`lib/client-ip.ts`). Migration `20261224000000_note_size_limits.sql` adds body/tag size limits. `next.config.ts` sends security headers.
 - Validation: server input is validated with Zod schemas in `lib/validation.ts` (auth forms, `?next`/`?code`/`?error`, note saves). Notes are saved and deleted through Server Actions in `app/notes/actions.ts`, not directly from the browser. Add a schema there for any new form, URL parameter or action; the matrix is in `SECURITY.md`.
 - Rate limiting: `lib/rate-limit.ts` (`checkLimit(action, { id })`) is called from the auth actions in `app/login/actions.ts` and from `lib/weather.ts` before WeatherAPI calls. Rules live in its `RULES` table. It uses Upstash Redis when `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are set, otherwise per-process memory (`lib/memory-limiter.ts`). Never call it from `proxy.ts`, so static assets stay unlimited.
 - Logging and errors: log with `logError(context, error)` from `lib/log.ts` (code only), never request bodies, emails, note content or full error objects. Never show a library `error.message` to users: map known error codes to fixed sentences. `firstError()` only passes on Zod messages registered with `msg()` in `lib/validation.ts`.
-- Not built yet: folders, sharing, realtime sync, AI features, deployment.
+- Deployed: live at https://notes-application-theta-lovat.vercel.app on Vercel (Production env vars set there, not in the repo). Operations (logs, rollback) are in the README's Deploying section. A custom domain is not used.
+- Public pages and SEO: `/privacy`, `/terms` and `/contact` (shared layout `app/legal-page.tsx`, footer `app/site-footer.tsx`), `app/robots.ts`, `app/sitemap.ts`, and icons in `app/`. `lib/site.ts` holds the site origin (from `SITE_URL`), the GitHub issue links and the optional `SUPPORT_EMAIL`. Pages set their own `title` (template `%s | Notes App`); private pages are `noindex`. Keep `/notes` and `/reset-password` out of the sitemap.
+- Not built yet: folders, sharing, realtime sync, AI features, self-service account deletion, error monitoring.
 - Whether notes need search, tags/folders, or sharing
