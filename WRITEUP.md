@@ -14,10 +14,10 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 
 | Area | Item | Status |
 |---|---|---|
-| Functionality | Sign-up, log-in and GitHub sign-in work in production | **Done** (log-in error paths and the GitHub hand-off checked by me; a full sign-in confirmed by the owner) |
+| Functionality | Sign-up, log-in and GitHub sign-in work in production | **Done** (log-in error paths and the GitHub hand-off checked by me; a full sign-in confirmed by the owner, and a second sign-up with a real email and its confirmation email, owner-reported 2026-12-30) |
 | | Image upload and image removal when a note is deleted | **Done** by the owner on the live site after the fix below (owner-reported; Storage held no leftover image afterwards, which I checked) |
 | | Create, edit and delete a note end to end | **Done** by the owner on the live site (2026-12-30, console clean after the fix below). I could not run it myself, as it needs a signed-in session. It first exposed a real bug: a failed autosave after a deploy stayed on "Saving…" silently. Fixed and redeployed. |
-| | Weather works and fails gracefully | **Done in code** (an hour of caching, a stale copy if the API is down); a live failure was not triggered |
+| | Weather works and fails gracefully | **Done** (an hour of caching, a stale copy if the API is down; the owner confirmed the widget shows on the live site, 2026-12-30); a live API failure was not triggered |
 | Data | RLS on every table, per-user policies | **Done** (`notes`, plus two locked-down weather tables) |
 | | Two-account isolation | **Done** (re-run 2026-12-30 through the public API of the production database: 27 of 27 checks passed, including signed-out access and A's data read back intact). It also found that owner image deletion did not work (missing owner select policy); fixed with a migration and re-tested the same day |
 | | Production database is separate from development | **Explained:** they share one Supabase project; a separate one is the next step |
@@ -27,7 +27,7 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 | | Supabase and GitHub URLs include production | **Done** for Supabase (Site URL and Redirect URLs); **Explained** for the GitHub app's homepage URL, which I cannot see |
 | | Custom domain and SSL | **Explained:** not used by choice; the `vercel.app` address has valid HTTPS |
 | Performance and SEO | Lighthouse of at least 90 | **Done** on five public pages (`/login`, `/signup`, `/privacy`, `/terms`, `/contact`): every category 90 or higher and Accessibility 100 on each (see `SECURITY.md`); the signed-in page is not measured |
-| | Responsive on a phone | **Done** (375 px wide on the live sign-up page: no sideways scroll, viewport tag present; the signed-in notes view was not measured on a phone) |
+| | Responsive on a phone | **Done** (375 px wide on the live sign-up page: no sideways scroll, viewport tag present; the owner also checked the signed-in notes page on a phone or narrow window on 2026-12-30, owner-reported, with no measurements taken) |
 | | Titles, descriptions, Open Graph tags, sitemap, robots, icons | **Done** and live |
 | Security | Audit findings patched and verified | **Done** (see `SECURITY.md`); `npm audit` reports 0 vulnerabilities |
 | | Rate limits on log-in, sign-up, reset and weather | **Done:** active in Upstash; the log-in limit was triggered live, the other three share the same code but were not |
