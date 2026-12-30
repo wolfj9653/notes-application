@@ -26,9 +26,9 @@ export function SignupForm() {
           type="password"
           autoComplete="new-password"
           required
-          minLength={8}
+          minLength={10}
         />
-        <span className="text-xs text-muted-foreground">At least 8 characters.</span>
+        <span className="text-xs text-muted-foreground">At least 10 characters.</span>
       </div>
 
       {state.error && (

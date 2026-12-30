@@ -11,7 +11,7 @@ const msg = (text: string) => (FRIENDLY.add(text), text);
 
 // ---- Limits (keep in step with the database constraints in supabase/migrations) ----
 export const MAX_EMAIL_LENGTH = 254;
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 72; // bcrypt ignores everything past 72 bytes
 export const MAX_TITLE_LENGTH = 255;
 export const MAX_BODY_LENGTH = 500_000;
