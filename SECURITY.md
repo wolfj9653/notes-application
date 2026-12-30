@@ -65,12 +65,14 @@ limits and security headers. It is **not ready to launch publicly** until the it
 
 ## Authentication
 
-- **Mechanisms:** Supabase Auth with email/password (email confirmation expected; not confirmed in
-  the dashboard) and GitHub OAuth, using the PKCE flow. The GitHub client ID and secret live only in
+- **Mechanisms:** Supabase Auth with email/password (the owner confirmed on 2026-12-30 that
+  **Confirm email** is on in the dashboard) and GitHub OAuth, using the PKCE flow. The GitHub client ID and secret live only in
   the Supabase dashboard, never in this repo.
 - **Passwords** are hashed by Supabase (bcrypt); the app never stores or logs them. The server
-  requires 8 to 72 bytes on sign-up and reset (72 is bcrypt's limit); Supabase applies its own rules
-  on top. Log-in accepts any existing password up to a sane length.
+  requires 10 to 72 bytes on sign-up and reset (72 is bcrypt's limit), and Supabase's own minimum is also set
+  to 10 (owner, 2026-12-30), so the two layers agree. Accounts created earlier with an 8 or 9 character
+  password still work: log-in accepts any existing password up to a sane length. Leaked-password
+  protection was not available or not enabled.
 - **Route protection:** `proxy.ts` redirects signed-out visitors away from `/notes` and
   `/reset-password`, and the notes page calls `supabase.auth.getUser()` again. The user id is never
   taken from the client. Signed-in users are redirected away from `/login` and `/signup`.
@@ -219,7 +221,10 @@ Tested: the log-in per-email and per-IP limits, live, in memory. **Not tested:**
 - **Not encrypted by the app:** note titles, bodies, tags and images are stored as plain text and
   plain files, readable by anyone with database or dashboard access. There is no end-to-end or
   client-side encryption, and no field-level encryption.
-- Backups are managed by Supabase and depend on the plan (not reviewed).
+- **There are no backups.** The owner confirmed on 2026-12-30 that the free plan does not include them, so
+  the database exists in one place. The only recovery paths are the app's Trash (soft delete, never emptied
+  automatically) and notes users have exported themselves. Upgrading to a paid plan, or taking scheduled
+  dumps, would change this.
 
 ## Privacy and data deletion
 
@@ -253,8 +258,9 @@ third-party scripts are allowed by the CSP.
 2. **A whole account.** There is **no self-service account deletion**. The service owner does it:
    in the Supabase dashboard, delete the user under Authentication, which cascades to their notes
    (`on delete cascade`). Then delete the folder `note-images/<user id>/` in Storage by hand,
-   because storage files are **not** removed by that cascade. Deleted data may persist in Supabase
-   backups until they roll over.
+   because storage files are **not** removed by that cascade. There are currently no backups, so deleted
+   data is not kept elsewhere; if backups are enabled later, deleted data would persist in them until they
+   roll over.
 3. **Weather and rate-limit data** need no action: they are hashed, not tied to an account, and expire.
 4. **Export:** users can download any note as Markdown or print it.
 
@@ -338,9 +344,11 @@ monitored email address for security reports should be added before launch.
 
 Nothing here is done by the code alone.
 
-- [ ] **Run the migration** `supabase/migrations/20261224000000_note_size_limits.sql` in the Supabase
-      SQL Editor. It is not confirmed applied; until then only the app, not the database, enforces
-      body and tag size.
+- [x] **Size-limit migration** `supabase/migrations/20261224000000_note_size_limits.sql` is applied: the owner
+      ran a catalog query on 2026-12-30 and both constraints (`notes_body_length_check`,
+      `notes_tags_length_check`) exist, so the database now enforces body and tag size, not only the app.
+      The constraints were added `not valid`, so they apply to new and edited notes; rows that already
+      existed were not re-checked.
 - [x] **Set `SITE_URL`** to the real https origin in the host's environment, and keep Supabase's
       Redirect URLs to exact addresses (local and production `/auth/callback`, no wildcards).
       Done 2026-12-24. See "First-deploy findings" for what went wrong first.
@@ -360,12 +368,18 @@ Nothing here is done by the code alone.
       owner on 2026-12-24 after sign-up; this review did not see it. Worth one more look after any CSP change.
 - [x] **Supabase Site URL and Redirect URLs** now point at the live address (fixed by the owner on
       2026-12-24; GitHub sign-in works after it).
-- [ ] **Supabase dashboard review**, none of which this audit could see: email confirmation on,
-      leaked-password protection and a stronger minimum length if the plan offers them, auth rate
-      limits, session lifetime, the GitHub provider's secret, backups and their retention.
-- [ ] **GitHub repo settings:** secret scanning, push protection, Dependabot alerts and updates,
-      private vulnerability reporting, and branch protection on `main`. All are currently off.
-- [ ] **Rotate the weather API key** (it was pasted into a chat session).
+- [ ] **Backups:** none on the free plan. Decide whether that is acceptable, or upgrade, or schedule
+      database dumps, before real people depend on the app.
+- [ ] **Supabase dashboard review.** Done 2026-12-30: email confirmation is on, minimum password length is 10.
+      Still unchecked: leaked-password protection (plan-dependent), auth rate limits, session lifetime,
+      the GitHub provider's secret. (Backups were checked: the free plan has none.)
+- [x] **GitHub repo settings** turned on 2026-12-30 and re-read to confirm: secret scanning, push
+      protection, Dependabot alerts, Dependabot security updates, and private vulnerability reporting
+      (which the contact page's security link uses). **Branch protection on `main` was deliberately left off**:
+      it would force every change through a pull request, and this is a one-person project that pushes
+      directly. Dependabot *version* updates (a `dependabot.yml`) are not configured.
+- [x] **Weather API key rotated** on 2026-12-30: the new key works (200) and the old one is refused (401).
+      Updated in Vercel (Production and Preview, sensitive) and in `.env.local`, then redeployed.
 - [x] **Privacy, Terms and Contact pages are published** (`/privacy`, `/terms`, `/contact`, linked from the
       signed-out pages). They are plain-language descriptions written from this document, **not
       lawyer-reviewed**, and name no legal entity. The security contact is GitHub's private vulnerability
@@ -408,7 +422,8 @@ What actually went wrong on the first deploy, so the same mistakes are not repea
   memory.
 - **Secret-handling slips, both contained:** the Vercel CLI wrote a `VERCEL_OIDC_TOKEN` into the
   local `.env.local` (removed; the file is git-ignored). A file holding the production secrets
-  (`.env.vercel`) was created for import and should be deleted now that Vercel has them.
+  (`.env.vercel`) was created for import and, with the Upstash token file, was deleted on 2026-12-30 once
+  every value was confirmed present in Vercel.
 
 The repo and GitHub were never given any of these values.
 
@@ -424,7 +439,7 @@ Stated plainly so they aren't mistaken for tested:
 - The Upstash code path has run once for the log-in limit (see Before going live). The sign-up, password-reset
   and weather limits have not been triggered on the live site.
 - The new error mappings (sign-up, password update, note saves) have not been triggered live.
-- Encryption at rest, backups and session settings rest on Supabase's documentation and defaults, not
+- Encryption at rest and session settings rest on Supabase's documentation and defaults, not
   on anything seen in this project's dashboard.
 - On the live site this review itself only examined signed-out behaviour. Signed-in pages, the sign-up
   confirmation email link, the cookie flags, Upstash rate limiting and the real `x-forwarded-for`

@@ -20,7 +20,7 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 | Data | RLS on every table, per-user policies | **Done** (`notes`, plus two locked-down weather tables) |
 | | Two-account isolation | **Explained:** tested earlier against the database (28 of 31 checks passed; the 3 misses were my own admin read-backs); not re-run on the live app |
 | | Production database is separate from development | **Explained:** they share one Supabase project; a separate one is the next step |
-| | Backups | **Explained:** unconfirmed; check Supabase → Database → Backups |
+| | Backups | **Explained:** checked, and the free plan has none; mitigated only by the app's Trash and per-note export, so a paid plan or scheduled dumps is the fix |
 | Configuration | Every `.env.example` variable set in production | **Done** (Upstash included) |
 | | No `NEXT_PUBLIC_` on a secret | **Done** (also scanned the live JavaScript for the keys: none present) |
 | | Supabase and GitHub URLs include production | **Done** for Supabase (Site URL and Redirect URLs); **Explained** for the GitHub app's homepage URL, which I cannot see |
@@ -31,7 +31,9 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 | | Rate limits on log-in, sign-up, reset and weather | **Done:** active in Upstash; the log-in limit was triggered live, the other three share the same code but were not |
 | | No secrets in any commit | **Done** (all history scanned) |
 | | HSTS and a basic CSP | **Done** and verified on the live site |
-| | Weather key rotated; size-limit migration applied; GitHub secret scanning on | **Explained:** still open, owner actions |
+| | Size-limit migration applied | **Done** (both database constraints confirmed to exist) |
+| | GitHub secret scanning, push protection, Dependabot, private vulnerability reporting | **Done** (enabled and re-read; branch protection left off on purpose for a solo project) |
+| | Weather key rotated | **Done** (new key works, old key refused) |
 | Observability | Logs reachable; error monitoring | **Done** for Vercel and Supabase logs; **Explained:** no Sentry, optional |
 | Communication | Contact route; privacy and terms pages | **Done:** `/contact` (GitHub issues), `/privacy`, `/terms`; they are plain-language and **not lawyer-reviewed** |
 | | Rollback | **Done:** Vercel → Promote the previous deployment (database changes are not rolled back) |
@@ -40,7 +42,7 @@ The full list, with evidence and the open items, is in [SECURITY.md](SECURITY.md
 
 ## What I would build next
 
-1. **A separate production database,** with confirmed backups, so testing can never touch real notes.
+1. **A separate production database,** with real backups, so testing can never touch real notes.
 2. **Self-service account deletion and data export,** which today needs the owner.
 3. **An end-to-end test suite** for sign-up, note flows and two-account isolation, run on every deploy.
 4. **Error monitoring** (such as Sentry) with personal data stripped.

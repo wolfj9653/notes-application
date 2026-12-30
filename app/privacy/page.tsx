@@ -74,7 +74,7 @@ export default function PrivacyPage() {
         <li>
           <strong>Your whole account:</strong> there is no delete button yet. <Link href="/contact">Contact us</Link>{" "}
           from the email address on the account and we will delete the account, its notes and its
-          images. Copies may remain in provider backups until they roll over.
+          images. We do not currently keep backups; if that changes, deleted data could remain in them until they roll over.
         </li>
         <li>
           <strong>Export:</strong> you can download any note as Markdown or print it.
