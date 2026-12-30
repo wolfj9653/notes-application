@@ -45,6 +45,16 @@ type Patch = Partial<
 
 const SAVE_DELAY_MS = 800;
 
+// A Server Action can throw instead of returning a result. After a deploy, an open page may
+// call an action the new server no longer knows (UnrecognizedActionError); offline gives a
+// network error. Map both to fixed sentences, never the raw error text.
+function thrownMessage(err: unknown): string {
+  if (err instanceof Error && err.name === "UnrecognizedActionError") {
+    return "the app was just updated. Copy your latest text, then reload the page.";
+  }
+  return "the server could not be reached. Check your connection and try again.";
+}
+
 function TagEditor({
   tags,
   disabled,
@@ -139,14 +149,23 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
       const note = notesRef.current.find((n) => n.id === id);
       if (!note) return;
       // Saved through a Server Action, which validates the note with Zod again.
-      const result = await saveNote({
-        id,
-        title: note.title,
-        body: note.body,
-        pinned: note.pinned,
-        tags: note.tags,
-        deleted_at: note.deleted_at,
-      });
+      // The call can also throw (offline, or this page is older than the live server after
+      // a deploy), so catch that instead of leaving "Saving…" on screen with nothing saved.
+      let result: Awaited<ReturnType<typeof saveNote>>;
+      try {
+        result = await saveNote({
+          id,
+          title: note.title,
+          body: note.body,
+          pinned: note.pinned,
+          tags: note.tags,
+          deleted_at: note.deleted_at,
+        });
+      } catch (err) {
+        setStatus("error");
+        setError(`Couldn't save: ${thrownMessage(err)}`);
+        return;
+      }
       if (!result.ok) {
         setStatus("error");
         setError(`Couldn't save: ${result.error}`);
@@ -289,7 +308,13 @@ export function NotesApp({ initialNotes }: { initialNotes: Note[] }) {
   async function deleteForever(note: Note) {
     clearTimeout(timers.current.get(note.id));
     timers.current.delete(note.id);
-    const result = await deleteNote(note.id);
+    let result: Awaited<ReturnType<typeof deleteNote>>;
+    try {
+      result = await deleteNote(note.id);
+    } catch (err) {
+      setError(`Couldn't delete the note: ${thrownMessage(err)}`);
+      return;
+    }
     if (!result.ok) {
       setError(`Couldn't delete the note: ${result.error}`);
       return;
