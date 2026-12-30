@@ -69,6 +69,7 @@ In the Supabase dashboard, open the **SQL Editor** and run these files from `sup
 2. `20261222000100_notes_tags_trash_images.sql` adds tags, trash, and the `note-images` storage bucket.
 3. `20261222000200_weather_cache.sql` (optional) creates the two weather cache tables. They are locked down: browsers and signed-in users cannot read or write them.
 4. `20261224000000_note_size_limits.sql` adds database limits on note and tag size, so they hold even if someone bypasses the app.
+5. `20261230000000_note_images_owner_select.sql` lets a user see their own images, which is what makes "Delete forever" actually remove a note's images.
 
 All are safe to run again.
 
@@ -113,7 +114,7 @@ You need free accounts at Vercel, Supabase and [Upstash](https://upstash.com). D
 
 ### 1. Prepare Supabase
 
-- Run **all** the migrations in [step 3](#3-set-up-the-database) on the Supabase project the live app will use, including `20261224000000_note_size_limits.sql`.
+- Run **all** the migrations in [step 3](#3-set-up-the-database) on the Supabase project the live app will use, including `20261224000000_note_size_limits.sql` and `20261230000000_note_images_owner_select.sql`.
 - Leave **Confirm email** switched **on** (Authentication → Providers → Email) so people have to prove they own their address.
 
 ### 2. Create the rate-limit database

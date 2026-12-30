@@ -6,7 +6,7 @@
 
 Notes App is a single-page note-taking app for people who want a fast, private place to write and find notes from any device: students, developers and anyone who keeps lists and drafts. You sign up with an email or GitHub, write rich-text notes (headings, lists, code, links, images) that autosave, then pin, tag, search, export (Markdown or print) and trash them. A weather widget shows current conditions in the header.
 
-Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supabase for sign-in, a Postgres database with row-level security (RLS) and image storage. It is hosted on Vercel, with Upstash Redis for rate limiting. Each person sees only their own notes, and the database enforces that, not just the app.
+Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supabase for sign-in, a Postgres database with row-level security (RLS) and image storage. It is hosted on Vercel, with Upstash Redis for rate limiting. Each person sees only their own notes, and the database enforces that, not just the app. Secrets stay on the server: the weather key and the Supabase secret key are never sent to the browser, and the GitHub sign-in secret lives only in the Supabase dashboard.
 
 ## Pre-launch checklist
 
@@ -15,6 +15,7 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 | Area | Item | Status |
 |---|---|---|
 | Functionality | Sign-up, log-in and GitHub sign-in work in production | **Done** (log-in error paths and the GitHub hand-off checked by me; a full sign-in confirmed by the owner) |
+| | Image upload and image removal when a note is deleted | **Done** by the owner on the live site after the fix below (owner-reported; Storage held no leftover image afterwards, which I checked) |
 | | Create, edit and delete a note end to end | **Done** by the owner on the live site (2026-12-30, console clean after the fix below). I could not run it myself, as it needs a signed-in session. It first exposed a real bug: a failed autosave after a deploy stayed on "Saving…" silently. Fixed and redeployed. |
 | | Weather works and fails gracefully | **Done in code** (an hour of caching, a stale copy if the API is down); a live failure was not triggered |
 | Data | RLS on every table, per-user policies | **Done** (`notes`, plus two locked-down weather tables) |
@@ -25,9 +26,10 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 | | No `NEXT_PUBLIC_` on a secret | **Done** (also scanned the live JavaScript for the keys: none present) |
 | | Supabase and GitHub URLs include production | **Done** for Supabase (Site URL and Redirect URLs); **Explained** for the GitHub app's homepage URL, which I cannot see |
 | | Custom domain and SSL | **Explained:** not used by choice; the `vercel.app` address has valid HTTPS |
-| Performance and SEO | Lighthouse of at least 90 | **Done** on all six public pages (Accessibility 100 on each); the signed-in page is not measured |
+| Performance and SEO | Lighthouse of at least 90 | **Done** on five public pages (`/login`, `/signup`, `/privacy`, `/terms`, `/contact`): every category 90 or higher and Accessibility 100 on each (see `SECURITY.md`); the signed-in page is not measured |
+| | Responsive on a phone | **Done** (375 px wide on the live sign-up page: no sideways scroll, viewport tag present; the signed-in notes view was not measured on a phone) |
 | | Titles, descriptions, Open Graph tags, sitemap, robots, icons | **Done** and live |
-| Security | Audit findings patched and verified | **Done** (see `SECURITY.md`); one moderate advisory remains in dev tooling only |
+| Security | Audit findings patched and verified | **Done** (see `SECURITY.md`); `npm audit` reports 0 vulnerabilities |
 | | Rate limits on log-in, sign-up, reset and weather | **Done:** active in Upstash; the log-in limit was triggered live, the other three share the same code but were not |
 | | No secrets in any commit | **Done** (all history scanned) |
 | | HSTS and a basic CSP | **Done** and verified on the live site |

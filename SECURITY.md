@@ -41,8 +41,7 @@ Please report privately, not in a public issue: open the repository's **Security
 reasonable time for a fix before sharing details. This is a personal project: no bounty, no SLA.
 Please do not access other people's data, run load tests, or test against anyone else's deployment.
 
-> **Not yet working:** private vulnerability reporting must first be switched on in the GitHub repo
-> under **Settings → Code security**. Until then the link above does nothing.
+> Private vulnerability reporting is switched on for the GitHub repo (confirmed 2026-12-30), so the link above works.
 
 ## Posture and scope
 
@@ -328,7 +327,7 @@ the EU or UK was exposed, a regulator may need to be told **within 72 hours**; o
 their own rules. Finally, write a short post-mortem (timeline, cause, fix, what changes) and update
 this file.
 
-**Contact:** the repository owner, through GitHub's private vulnerability reporting once enabled. A
+**Contact:** the repository owner, through GitHub's private vulnerability reporting (enabled). A
 monitored email address for security reports should be added before launch.
 
 ## Other controls: XSS, headers, dependencies
@@ -358,7 +357,7 @@ monitored email address for security reports should be added before launch.
   sign-in chain.
 
 **Dependencies**
-- `npm audit`: 0 known vulnerabilities. No package runs install scripts and none is deprecated.
+- `npm audit`: 0 known vulnerabilities (re-checked 2026-12-30). No package runs install scripts and none is deprecated.
   Licences are permissive apart from LGPL image binaries bundled with Next's optional `sharp` and
   MPL-2.0 `lightningcss`. `cn` (an unusual name) was checked: it is published by the shadcn
   maintainer from the shadcn-ui organisation, not a look-alike.
@@ -431,6 +430,14 @@ Read-only requests and one page load against the deployed site, from outside:
 - **Not covered:** anything behind a sign-in, the `Secure` cookie flag, the confirmation-email link
   (it tests `SITE_URL` and the Supabase redirect URLs), Upstash-backed rate limits, and what Vercel
   actually puts in `x-forwarded-for` (the default of one trusted proxy is an assumption).
+
+### Lighthouse on the live site (2026-12-30)
+
+Performance / Accessibility / Best Practices / SEO, run against the deployed pages:
+`/login` 100 / 100 / 96 / 100 (the 96 is an empty "CSP issue" entry that Edge reports),
+`/signup` 99 / 100 / 100 / 100, `/privacy` 91 / 100 / 100 / 100, `/terms` 90 / 100 / 100 / 100,
+`/contact` 99 / 100 / 100 / 100. The signed-in `/notes` page was not measured. Mobile check at 375 px on
+`/signup`: no horizontal scroll, viewport tag present, one `h1`, `lang="en"`.
 
 ### First-deploy findings (2026-12-24)
 
