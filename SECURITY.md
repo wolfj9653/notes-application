@@ -431,9 +431,12 @@ The repo and GitHub were never given any of these values.
 
 Stated plainly so they aren't mistaken for tested:
 - The Server Actions `saveNote` and `deleteNote`, image upload, and the image cleanup were
-  type-checked and tested at the schema level, but **not exercised end to end in the browser** (no
-  signed-in session was available). The earlier isolation test exercised the database and storage
-  rules directly.
+  type-checked and tested at the schema level. On 2026-12-30 the owner exercised create, edit, refresh,
+  tag, pin, trash, restore and delete on the live site and reported no problems and a clean console.
+  **I did not observe it** (no signed-in session was available to me), and image upload and the image
+  cleanup were not named in the report. That test also exposed a real bug (an uncaught Server Action
+  error left the page on "Saving…" with nothing saved after a deploy), now fixed in `notes-app.tsx`. The
+  earlier isolation test exercised the database and storage rules directly.
 - Signed-out access with only the public key (reading, writing and mass-deleting `notes`, the weather
   tables and storage) was **not run**; the signed-out URL redirects were.
 - The Upstash code path has run once for the log-in limit (see Before going live). The sign-up, password-reset

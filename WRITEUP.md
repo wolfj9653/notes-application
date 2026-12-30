@@ -15,7 +15,7 @@ Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supa
 | Area | Item | Status |
 |---|---|---|
 | Functionality | Sign-up, log-in and GitHub sign-in work in production | **Done** (log-in error paths and the GitHub hand-off checked by me; a full sign-in confirmed by the owner) |
-| | Create, edit and delete a note end to end | **Explained:** not tested by me on the live site; needs a signed-in session |
+| | Create, edit and delete a note end to end | **Done** by the owner on the live site (2026-12-30, console clean after the fix below). I could not run it myself, as it needs a signed-in session. It first exposed a real bug: a failed autosave after a deploy stayed on "Saving…" silently. Fixed and redeployed. |
 | | Weather works and fails gracefully | **Done in code** (an hour of caching, a stale copy if the API is down); a live failure was not triggered |
 | Data | RLS on every table, per-user policies | **Done** (`notes`, plus two locked-down weather tables) |
 | | Two-account isolation | **Explained:** tested earlier against the database (28 of 31 checks passed; the 3 misses were my own admin read-backs); not re-run on the live app |
