@@ -1,0 +1,47 @@
+# Notes App: write-up
+
+**Live:** https://notes-application-theta-lovat.vercel.app · **Code:** https://github.com/wolfj9653/notes-application · Written 2026-12-30
+
+## What it is, and who it is for
+
+Notes App is a single-page note-taking app for people who want a fast, private place to write and find notes from any device: students, developers and anyone who keeps lists and drafts. You sign up with an email or GitHub, write rich-text notes (headings, lists, code, links, images) that autosave, then pin, tag, search, export (Markdown or print) and trash them. A weather widget shows current conditions in the header.
+
+Built with Next.js 16, React 19 and TypeScript, Tailwind and shadcn/ui, and Supabase for sign-in, a Postgres database with row-level security (RLS) and image storage. It is hosted on Vercel, with Upstash Redis for rate limiting. Each person sees only their own notes, and the database enforces that, not just the app.
+
+## Pre-launch checklist
+
+**Done** means I verified it. **Explained** means it is not finished, and why.
+
+| Area | Item | Status |
+|---|---|---|
+| Functionality | Sign-up, log-in and GitHub sign-in work in production | **Done** (log-in error paths and the GitHub hand-off checked by me; a full sign-in confirmed by the owner) |
+| | Create, edit and delete a note end to end | **Explained:** not tested by me on the live site; needs a signed-in session |
+| | Weather works and fails gracefully | **Done in code** (an hour of caching, a stale copy if the API is down); a live failure was not triggered |
+| Data | RLS on every table, per-user policies | **Done** (`notes`, plus two locked-down weather tables) |
+| | Two-account isolation | **Explained:** tested earlier against the database (28 of 31 checks passed; the 3 misses were my own admin read-backs); not re-run on the live app |
+| | Production database is separate from development | **Explained:** they share one Supabase project; a separate one is the next step |
+| | Backups | **Explained:** unconfirmed; check Supabase → Database → Backups |
+| Configuration | Every `.env.example` variable set in production | **Done** (Upstash included) |
+| | No `NEXT_PUBLIC_` on a secret | **Done** (also scanned the live JavaScript for the keys: none present) |
+| | Supabase and GitHub URLs include production | **Done** for Supabase (Site URL and Redirect URLs); **Explained** for the GitHub app's homepage URL, which I cannot see |
+| | Custom domain and SSL | **Explained:** not used by choice; the `vercel.app` address has valid HTTPS |
+| Performance and SEO | Lighthouse of at least 90 | **Done** on all six public pages (Accessibility 100 on each); the signed-in page is not measured |
+| | Titles, descriptions, Open Graph tags, sitemap, robots, icons | **Done** and live |
+| Security | Audit findings patched and verified | **Done** (see `SECURITY.md`); one moderate advisory remains in dev tooling only |
+| | Rate limits on log-in, sign-up, reset and weather | **Done:** active in Upstash; the log-in limit was triggered live, the other three share the same code but were not |
+| | No secrets in any commit | **Done** (all history scanned) |
+| | HSTS and a basic CSP | **Done** and verified on the live site |
+| | Weather key rotated; size-limit migration applied; GitHub secret scanning on | **Explained:** still open, owner actions |
+| Observability | Logs reachable; error monitoring | **Done** for Vercel and Supabase logs; **Explained:** no Sentry, optional |
+| Communication | Contact route; privacy and terms pages | **Done:** `/contact` (GitHub issues), `/privacy`, `/terms`; they are plain-language and **not lawyer-reviewed** |
+| | Rollback | **Done:** Vercel → Promote the previous deployment (database changes are not rolled back) |
+
+The full list, with evidence and the open items, is in [SECURITY.md](SECURITY.md).
+
+## What I would build next
+
+1. **A separate production database,** with confirmed backups, so testing can never touch real notes.
+2. **Self-service account deletion and data export,** which today needs the owner.
+3. **An end-to-end test suite** for sign-up, note flows and two-account isolation, run on every deploy.
+4. **Error monitoring** (such as Sentry) with personal data stripped.
+5. **Folders, share-by-link and realtime sync**, then an optional AI summary of long notes.
